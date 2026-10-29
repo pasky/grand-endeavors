@@ -62,7 +62,8 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       `views/bulletin.sh` + `views/roundup.sh` after each cutoff (weekly cutoff =
       Sunday + 2 days); needs the scheduling-budget decision above. The
       deterministic collectors already run daily (`gather/collect.sh`, systemd user
-      timer, DESIGN.md §4a), and so do the site refresh and the data push.
+      timer, DESIGN.md §4a), and so do the site refresh and the data push; stale
+      assessments are re-judged weekly (`gather/reassess.sh`, §4a).
 - [ ] A hosted Datasette (`datasette publish`); the dashboard itself is published
       (pasky.or.cz/grand-endeavors/ = `build/`) and linked from the round-ups'
       Quick Reference.

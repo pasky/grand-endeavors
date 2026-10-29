@@ -67,7 +67,9 @@ OBS_COLUMNS = ["metric", "obs", "value", "unit", "source", "published",
                "published_basis", "retrieved", "collector", "verification", "note"]
 ASSESS_STATUS = {"green", "yellow", "red", "achieved", "unknown"}
 # gather/RUBRIC.md rubric versions, oldest first; new records use the last one
-RUBRICS = ("v1", "v2", "v3", "v4", "v5", "v6")
+RUBRICS = ("v1", "v2", "v3", "v4", "v5", "v6", "v7")
+# a version that changed only some targets' rules: its rubric_correction is for those (gather/RUBRIC.md)
+RUBRIC_SCOPE = {"v7": "challenge:"}
 RUBRIC = RUBRICS[-1]
 ETA_KEYS = {"p10", "p50", "p90", "method", "calc", "cruxes"}  # rubric v2+: milestone basis.eta
 # gather/RUBRIC.md: verdict words bound to each status (same in all versions)
@@ -593,8 +595,11 @@ def check_eta(at: str, eta, status: str, made_at: str, rubric: str = RUBRIC) -> 
 
 def check_momentum(at: str, a: dict, basis: dict, evs: dict[str, dict]) -> list[str]:
     """gather/RUBRIC.md §7: a challenge's basis.window is the 12 months to made_at; its advances and
-    setbacks are evidence events dated in it, and the verdict follows from them."""
+    setbacks are evidence events dated in it, and the verdict follows from them. Since v7 every
+    advance says whether it is corroborated: Inching needs a corroborated one, Stalled none."""
     made = day(a["made_at"])
+    v7 = a.get("rubric") in RUBRICS and RUBRICS.index(a["rubric"]) >= RUBRICS.index("v7")
+    flags = ("corroborated", "substantive") if v7 else ("substantive",)
     errs = []
     want = {"from": str(momentum_from(made)), "to": a["made_at"]}
     if basis["window"] != want:
@@ -604,10 +609,13 @@ def check_momentum(at: str, a: dict, basis: dict, evs: dict[str, dict]) -> list[
         xs = basis[k]
         if not isinstance(xs, list) or not all(isinstance(x, dict) and x.get("event") and x.get("what") for x in xs):
             errs.append(f"{at}: basis.{k} must be a list of {{event, what"
-                        + (", substantive}" if k == "advances" else "}") + " objects (may be empty)")
+                        + ("".join(f", {f}" for f in flags) + "}" if k == "advances" else "}") + " objects (may be empty)")
             return errs
-        if k == "advances" and not all(isinstance(x.get("substantive"), bool) for x in xs):
-            errs.append(f"{at}: every basis.advances item needs substantive: true|false")
+        for f in flags if k == "advances" else ():
+            if not all(isinstance(x.get(f), bool) for x in xs):
+                errs.append(f"{at}: every basis.advances item needs {f}: true|false")
+        if k == "advances" and v7 and any(x.get("substantive") is True and x.get("corroborated") is False for x in xs):
+            errs.append(f"{at}: a substantive advance must be corroborated (gather/RUBRIC.md §7)")
         items[k] = xs
         for x in xs:
             eid = x["event"]
@@ -621,10 +629,12 @@ def check_momentum(at: str, a: dict, basis: dict, evs: dict[str, dict]) -> list[
                 errs.append(f"{at}: substantive advance '{eid}' is not a verified event (legacy cannot establish it)")
     verdict = str(a["label"]).split(":", 1)[0]
     big = any(x.get("substantive") is True for x in items["advances"])
+    real = [x for x in items["advances"] if not v7 or x.get("corroborated") is True]  # v6: any advance counts
     rule = {"green": (big, "needs a substantive advance"),
-            "yellow": (items["advances"] and not big, "needs advances, none of them substantive"),
-            "red": ((not items["advances"] and not items["setbacks"]) if verdict == "Stalled" else bool(items["setbacks"]),
-                    "Stalled needs no advance and no setback" if verdict == "Stalled" else "Setback needs a setback")}
+            "yellow": (real and not big, "needs " + ("corroborated " if v7 else "") + "advances, none of them substantive"),
+            "red": ((not real and not items["setbacks"]) if verdict == "Stalled" else bool(items["setbacks"]),
+                    ("Stalled needs no " + ("corroborated " if v7 else "") + "advance and no setback")
+                    if verdict == "Stalled" else "Setback needs a setback")}
     ok, why = rule.get(a["status"], (True, ""))
     if not ok:
         errs.append(f"{at}: {a['status']} ({verdict}) {why} in basis (gather/RUBRIC.md §7)")
@@ -1068,6 +1078,10 @@ def check_hysteresis(section: str, ass: list[dict], evs: dict[str, dict], obs: l
                                 f"to {target} (once per target per audit; gather/RUBRIC.md rule 8)")
                 elif not a.get("rubric_correction"):
                     continue
+            if a.get("rubric_correction") and not str(target).startswith(RUBRIC_SCOPE.get(a["rubric_correction"], "")):
+                errs.append(f"assessment {a['id']}: rubric {a['rubric_correction']} changed only the rules of "
+                            f"{RUBRIC_SCOPE[a['rubric_correction']]}* targets; {target} cannot take its correction")
+                continue
             if a.get("rubric_correction"):
                 # a correction re-judges a record made under an OLDER rubric; never one already under its version
                 if rank(prev.get("rubric")) >= rank(a["rubric_correction"]):

@@ -156,7 +156,7 @@ made_at, rationale, evidence: [event ids], by, rubric, basis}`. Optional fields:
   `audit_correction: "<audit id>"` (rubric rules 4, 6 and 8);
 - `evidence_digest`, the staleness seal added by merge.
 
-`rubric` is the RUBRIC.md version ("v1" ... "v6"); records without it predate
+`rubric` is the RUBRIC.md version ("v1" ... "v7"); records without it predate
 rubric v1. `basis` is the structured reasoning.
 `ledger.py check` requires its top-level keys; the nested structure shown is the
 expected content, but it is not checked:
@@ -174,7 +174,7 @@ expected content, but it is not checked:
   milestone that probably fails has no median and is red. Under v1 it was
   free text;
 - challenge (RUBRIC.md §7): `rule, window: {from, to}, advances: [{event, what,
-  substantive}], setbacks: [{event, what}], prospects, prev, change_note`,
+  corroborated (since v7), substantive}], setbacks: [{event, what}], prospects, prev, change_note`,
   checked: the window is the 12 months to made_at, the listed events are
   evidence dated in it, and the status agrees with them. Its verdict words are
   Advancing, Inching, Stalled and Setback;
@@ -372,8 +372,22 @@ a second run waits up to `LOCK_WAIT` seconds (default 3 h, then exit 75), so a
 collect run that coincides with a 75-minute gather waits for it, and the
 gather's write-scope guard never sees the collector's commits. Nested calls
 (`gather.sh` → `assess.sh`) inherit the lock. Each worktree has its own git dir,
-hence its own lock. The LLM stages (gather intake, assessments, bulletins,
-round-ups) are not scheduled; see TODO.md.
+hence its own lock. Gather intake, bulletins and round-ups are not scheduled;
+see TODO.md.
+
+**Weekly re-assessment** (`gather/reassess.sh`, `grand-endeavors-reassess.timer`,
+Mondays 14:00 UTC; set up and operated like the collect units above, with
+`reassess` for `collect`). Assessments are otherwise made only by gather runs,
+so a KPI whose collector brought new observations, a milestone whose precursor
+series moved, or an open challenge whose advance left its 12-month window
+(RUBRIC.md §7) would keep its status until someone ran a gather. For every
+section with a target `ledger.py stale` lists as of today it runs
+`assess.sh` (current rubric, review and reader passes: about 15 minutes of
+agent time per section), then the editorial pass if any section was assessed,
+the site refresh and the data push. `DRY_RUN=1` only lists the stale targets.
+The service puts `~/bin` (pi) and nvm's node on PATH; a new node version needs
+the unit updated. It does not apply rubric corrections: after a new rubric
+version, run `CORRECTION=1 FORCE=1 ONLY=<targets> gather/assess.sh <section>`.
 
 ## 4b. Editorial pass (`gather/editorial.sh`; the last step of every gather run)
 
