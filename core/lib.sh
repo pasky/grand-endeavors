@@ -17,7 +17,7 @@ git -C "$D" rev-parse --git-dir >/dev/null 2>&1 || { echo "ERROR: $D is not a gi
 . "$ROOT/core/pipeline-lock.sh"   # one pipeline run at a time (re-executes the caller under flock)
 cd "$D"
 AGENT_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
-SECTIONS="robots-software robots-hardware rockets fusion health climate knowledge-beyond society-cohesion"
+SECTIONS="robots-software robots-hardware rockets fusion health climate exobrain knowledge-beyond society-cohesion"
 
 require_section() {
 	case " $SECTIONS " in *" $1 "*) : ;; *) echo "ERROR: unknown section '$1' (one of: $SECTIONS)" >&2; exit 1 ;; esac

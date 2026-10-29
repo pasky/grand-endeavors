@@ -166,30 +166,12 @@ sources:
     covers: AI-for-science results (AlphaFold, AlphaProof, AlphaEvolve, fusion control, weather).
     cadence: continuous
     tier: primary
-  # --- Neuroscience / brain-computer interfaces -----------------------------------------------------
+  # --- Neuroscience (brain-computer interfaces: exobrain.yaml) ---------------------------------------
   - name: Nature Neuroscience — articles
     url: https://www.nature.com/neuro/articles
     items: ["*"]
-    covers: Peer-reviewed neuroscience (connectomics, neural recording, neurotechnology).
+    covers: Peer-reviewed neuroscience (connectomics, neural recording).
     cadence: continuous
-    tier: primary
-  - name: Neuralink — updates
-    url: https://neuralink.com/updates/
-    items: ["*"]
-    covers: Implanted BCI trial participants, capabilities (cursor, speech, robotic arm), device revisions.
-    cadence: irregular
-    tier: primary
-  - name: Synchron — news
-    url: https://synchron.com/news
-    items: ["*"]
-    covers: Endovascular BCI trials and FDA pivotal-trial progress.
-    cadence: irregular
-    tier: primary
-  - name: Paradromics — news
-    url: https://paradromics.com/news/
-    items: ["*"]
-    covers: High-bandwidth BCI (Connexus) first-in-human and clinical-trial milestones.
-    cadence: irregular
     tier: primary
   # --- Fundamental physics / general science --------------------------------------------------------
   - name: CERN — news

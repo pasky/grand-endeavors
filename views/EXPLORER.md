@@ -44,8 +44,9 @@ phone the navigation becomes a strip on top).
   (labelled with the year it starts); one status dot per milestone (hover:
   name and status label), joined by a line when the milestones are a sequence. An endeavor of several sections (Robots and
   Automation) is one item with a sub-item per section (Software, Hardware);
-  the supplemental sections are listed apart, under "Supplemental", by title
-  and news freshness only (no KPI, so no one value stands for them).
+  the supplemental sections are listed apart, under "Supplemental": one with
+  a KPI (Augmented Mind) like an endeavor, the others by title and news
+  freshness only (no KPI, so no one value stands for them).
   Clicking shows that endeavor in the middle.
 - **Middle, one pane at a time**: the overview by default, or the endeavor
   clicked. Switching is pure CSS (`:target`, `:has()`; the page has no
@@ -71,9 +72,10 @@ legacy, what "as of" means), then **At a glance**: a card per endeavor (Robots
 and Automation: its two sections side by side) with how fresh its news is, the
 KPI definition, the latest value and its series, the KPI status label, the
 milestones with their dots (a sequence: joined by a line), the event and challenge counts, and the news per
-week over the last 16 weeks; the supplemental sections' cards follow apart,
-with their first four indicators (latest value, the period it is for) and their
-three latest major (significance 3) events instead of a KPI.
+week over the last 16 weeks; the supplemental sections' cards follow apart
+(one with a KPI as above), the others with their first four indicators (latest
+value, the period it is for) and their three latest major (significance 3)
+events instead of a KPI.
 
 **Endeavor pane**: its event count, latest news and news per week; the intro
 (Robots and Automation: the group intro, links to its sections, then each
@@ -153,8 +155,8 @@ section with its own activity line), then:
   status colour (🐇 Advancing, 🐢 Inching, 🧱 Stalled or Setback; a key under
   the heading), and the event count; expanded, the rationale, the basis (advances, setbacks,
   prospects) and the events.
-- A **supplemental section** (no KPI, milestones or challenges; nothing in it
-  is assessed) shows instead its **indicators** (every registry metric, tiles
+- A **supplemental section** without a KPI, milestones or challenges (nothing in
+  it is assessed; Augmented Mind, which has them, is shown like an endeavor) shows instead its **indicators** (every registry metric, tiles
   as above; series that only feed another indicator, listed under `_inputs` in
   `views/metric-labels.yaml`, e.g. the two sides of the Q-Day gap, fold under
   "Fine print" and stay off the overview card) and its **notable developments**: the 10 latest major

@@ -51,7 +51,7 @@ SESS_DIR="$OUT_DIR/.sessions"
 REF_TEMPLATE="pilot-2025/README.md"   # structural reference (format, not content)
 AGENT_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 # Canonical section order (as in framework.yaml); also the allow-list of inputs.
-ALL_SECTIONS="robots-software robots-hardware rockets fusion health climate knowledge-beyond society-cohesion"
+ALL_SECTIONS="robots-software robots-hardware rockets fusion health climate exobrain knowledge-beyond society-cohesion"
 
 case "$OUT_DIR" in *[[:space:]]*)
 	echo "ERROR: out-dir must not contain whitespace: '$OUT_DIR'" >&2; exit 1 ;;
@@ -124,15 +124,15 @@ Structure (as in $REF_TEMPLATE):
   narrowed/partial-scope run, say so here and in that endeavor's block.
 - For each present endeavor, in framework.yaml order: a heading (robots-software and
   robots-hardware go under "## Robots and Automation" as "### Software" /
-  "### Hardware"; knowledge-beyond and society-cohesion go under
+  "### Hardware"; exobrain, knowledge-beyond and society-cohesion go under
   "## Supplemental"), then:
   - a one-line italic intro condensed from framework.yaml
-  - the **KPI line**, giving EVERY component of the KPI exactly as that
+  - the **KPI line** (a section without a KPI: none), giving EVERY component of the KPI exactly as that
     section's KPI Dashboard reports it (e.g. current value AND multi-year
     trend)
   - a short good-news paragraph, then "**However:**" for the bad news
-  - a milestone table (or metric table for supplemental sections) covering
-    only milestones the section actually assesses
+  - a milestone table (or, for a section without milestones, a metric table)
+    covering only milestones the section actually assesses
   - on its own line, the section link:
         📄 **[Full Report: <Endeavor>](<section>.md)**
   - separate endeavors with "---" lines

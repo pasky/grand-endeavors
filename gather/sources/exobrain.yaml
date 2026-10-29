@@ -1,0 +1,137 @@
+# exobrain: reference sources for gather intake (reviewed 2026-10-29). Schema: README.md.
+# The human side of AI: always-at-hand wearables, silent input, lifelogging memory and brain-computer interfaces.
+# KPI and milestones are staged by intake from the sources below; there is no collector.
+sources:
+  # --- Silent text entry, wearables and BCI records -----------------------------------------------
+  - name: Nature Neuroscience — research articles
+    url: https://www.nature.com/neuro/research-articles
+    items: [kpi, milestone:the-speed-of-thought, milestone:the-write-path, challenge:the-cognitive-bottleneck]
+    covers: Peer-reviewed neural speech/handwriting decoding, information-transfer rates, cortical visual prostheses and neuroscience of human information processing.
+    cadence: continuous
+    tier: primary
+  - name: Neuralink — updates
+    url: https://neuralink.com/updates/
+    items: [kpi, milestone:the-speed-of-thought, milestone:the-write-path]
+    covers: Implant trial updates, communication capabilities and Blindsight cortical visual-prosthesis progress.
+    cadence: irregular
+    tier: primary
+  - name: Synchron — news
+    url: https://synchron.com/news
+    items: [kpi, milestone:the-speed-of-thought]
+    covers: Stentrode BCI trial results, communication capabilities and clinical-trial milestones.
+    cadence: irregular
+    tier: primary
+  - name: Paradromics — news
+    url: https://paradromics.com/news/
+    items: [kpi, milestone:the-speed-of-thought]
+    covers: Connexus high-bandwidth BCI development and first-in-human/clinical-trial milestones.
+    cadence: irregular
+    tier: primary
+  - name: Cortigent — news and updates
+    url: https://www.cortigent.com/news/
+    items: [milestone:the-write-path]
+    covers: Orion cortical visual prosthesis research and clinical updates toward artificial vision.
+    cadence: irregular
+    tier: primary
+  - name: Science Corporation — news
+    url: https://science.xyz/news/
+    items: [milestone:the-write-path]
+    covers: PRIMA retinal prosthesis (related visual-restoration context) and neurotechnology development.
+    cadence: irregular
+    tier: primary
+  - name: arXiv — cs.HC recent
+    url: https://arxiv.org/list/cs.HC/recent
+    items: [kpi, milestone:the-silent-prompt, milestone:the-speed-of-thought, challenge:great-io-ux, beyond]
+    covers: Human-computer interaction preprints, including silent speech, EMG, gaze, neural interfaces and text-entry evaluations.
+    cadence: weekdays
+    tier: primary
+  - name: Meta Reality Labs Research
+    url: https://research.facebook.com/
+    items: [kpi, milestone:the-silent-prompt, challenge:great-io-ux, challenge:always-on-intelligence]
+    covers: First-party research on sEMG wristbands, neural interfaces, AR interaction and wearable input/output.
+    cadence: irregular
+    tier: primary
+  - name: Meta Newsroom — technologies
+    url: https://about.fb.com/news/category/technologies/
+    items: [milestone:the-ambient-default, milestone:total-recall, challenge:always-on-intelligence]
+    covers: Meta AI glasses and wearable-assistant launches, product reach and the Limitless acquisition/product transition.
+    cadence: continuous
+    tier: primary
+  # --- Ambient adoption and lifelogging ------------------------------------------------------------
+  - name: Pew Research Center — technology
+    url: https://www.pewresearch.org/internet/2026/06/17/americans-and-ai-2026-chatbots-smart-devices-and-views-on-impact/
+    items: [milestone:the-ambient-default]
+    covers: Pew's 2026 survey of AI-chatbot and smart-device use, incl. adoption of AI wearables and assistants (yearly edition page; bump it when the next survey appears).
+    cadence: irregular
+    tier: primary
+  - name: EssilorLuxottica — newsroom
+    url: https://www.essilorluxottica.com/en/newsroom/
+    items: [milestone:the-ambient-default]
+    covers: Ray-Ban Meta commercial, distribution and sales disclosures from the eyewear partner.
+    cadence: continuous
+    tier: primary
+  - name: Plaud — news
+    url: https://www.plaud.ai/blogs/news
+    items: [milestone:total-recall]
+    covers: Plaud wearable recording/memory products, launches and company-reported adoption.
+    cadence: irregular
+    tier: primary
+  # --- Cognitive throughput, battery and interaction -----------------------------------------------
+  - name: Neuron — current issue
+    url: https://www.cell.com/neuron/current
+    items: [challenge:the-cognitive-bottleneck]
+    covers: Current Neuron research on human cognition, memory, attention and neural information processing.
+    cadence: continuous
+    tier: primary
+    note: bot-blocked
+  - name: MIT Media Lab — research
+    url: https://www.media.mit.edu/research/
+    items: [challenge:deskilling-and-agency, challenge:great-io-ux]
+    covers: Research projects on human-computer interaction, cognition, wearable systems and the effects of technology on agency.
+    cadence: continuous
+    tier: primary
+  - name: Qualcomm — OnQ blog
+    url: https://www.qualcomm.com/news/onq
+    items: [challenge:always-on-intelligence]
+    covers: On-device AI, XR/wearable processors, power, thermal and connectivity developments.
+    cadence: continuous
+    tier: primary
+  # --- Privacy, neural data rights and social license ----------------------------------------------
+  - name: Neurorights Foundation
+    url: https://www.neurorightsfoundation.org/
+    items: [challenge:social-license]
+    covers: Neurotechnology, mental privacy, neural-data rights and policy developments.
+    cadence: irregular
+    tier: secondary
+  - name: UNESCO — ethics of neurotechnology
+    url: https://www.unesco.org/en/ethics-neurotech
+    items: [challenge:social-license]
+    covers: UNESCO's work and international framework on ethical governance of neurotechnology.
+    cadence: irregular
+    tier: primary
+  - name: European Data Protection Board — news
+    url: https://www.edpb.europa.eu/news/news_en
+    items: [challenge:social-license]
+    covers: EU data-protection guidance and enforcement relevant to continuous recording, biometric and neural data.
+    cadence: continuous
+    tier: primary
+  - name: US Federal Trade Commission — consumer privacy and security
+    url: https://www.ftc.gov/news-events/topics/protecting-consumer-privacy-security
+    items: [challenge:social-license]
+    covers: US consumer-privacy enforcement and guidance relevant to always-on recording and sensitive personal data.
+    cadence: continuous
+    tier: primary
+  # --- Section-wide research/conference scanning --------------------------------------------------
+  - name: Nature Neuroscience — articles
+    url: https://www.nature.com/neuro/articles
+    items: [beyond]
+    covers: Journal's full article listing for broad neuroscience and neurotechnology developments beyond the tracked milestones.
+    cadence: continuous
+    tier: primary
+  - name: Association for Computing Machinery — CHI proceedings
+    url: https://dl.acm.org/conference/chi/proceedings
+    items: [challenge:great-io-ux, challenge:deskilling-and-agency]
+    covers: CHI proceedings on interaction design, wearable input, accessibility, cognitive offloading and agency.
+    cadence: annual
+    tier: primary
+    note: bot-blocked

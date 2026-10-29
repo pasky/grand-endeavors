@@ -644,6 +644,145 @@ endeavors:
   - title: Supplemental
     supplemental: true
     sections:
+      - id: exobrain
+        title: Augmented Mind
+        intro: >-
+          Humans think at about 10 bits per second, and, [Zheng & Meister](https://arxiv.org/abs/2408.10234)
+          argue, no interface will change that. What can change is how much of that thought reaches the
+          machines working for us, and how fast: today it passes through phones, keyboards and app
+          switching. An exobrain is AI that is always at hand, shares what we see and hear, takes a
+          silent word as a command and remembers for us. Wearables may get us most of the way; only
+          brain-computer interfaces can write directly into the brain. As AI outgrows us, how closely we
+          are coupled to it may decide how much say we keep.
+        kpi: >-
+          Silent input for anyone: the fastest text entry (words per minute) in any wording, with no
+          audible speech and no keys, by a decoder not trained on its user, at most 1 word in 10 wrong.
+          *Provisional:* a measure of capability, until a measure of daily use exists.
+        kpi_about:
+          summary: "What counts, why not devices sold, and the status rule"
+          sections:
+            - text: |-
+                The record counts text entry of any wording (open vocabulary, not a fixed set of
+                commands) through a wearable or other device outside the body, decoded from silent
+                signals: muscle activity at the wrist, face or throat, words mouthed without sound or
+                traced by hand, or gaze. No audible speech, and no physical or on-screen keys. The decoder must work for
+                people it was not trained on: no personal calibration data, though a few minutes of
+                practice are fine. At most 1 word in 10 may come out wrong (word error rate ≤10%; where
+                a study scores only characters, ≤5% of them). It is measured live, with the user seeing
+                the output, in a lab study or a product test, and dated by its publication.
+
+                For scale, people type about 36 words per minute on a phone keyboard and talk at about
+                150. The fastest silent entry by anyone, including implanted brain-computer interfaces
+                trained on a single user, is tracked separately under The Speed of Thought (which asks
+                for at most 1 word in 20 wrong).
+            - title: Why not devices sold
+              text: |-
+                AI glasses are selling fast: about 8.7 million shipped in 2025 by
+                [Omdia's count](https://omdia.tech.informa.com/pr/2026/mar/global-ai-glasses-shipments-reach-8point7-million-units-with-mainland-china-emerging-as-the-fastest-growing-market),
+                over 7 million of them Ray-Ban and Oakley Meta. But a sale says nothing about use: no
+                maker publishes how many people use the assistant every day, and of the 300,000
+                first-generation Ray-Ban Stories sold by early 2023, only about 27,000 were still in
+                monthly use, by Meta's internal figures ([WSJ](https://www.wsj.com/tech/personal-tech/metas-ray-ban-smart-glasses-fail-to-catch-on-31f6ba4e)).
+                Camera sunglasses, or glasses in a drawer, are not an exobrain. Daily use is what The
+                Ambient Default tests, from surveys; once a regular measure of it exists, it replaces
+                this KPI.
+
+                **Status:** green when the record rose in the last 3 years (records are set rarely, so a
+                12-month window would flicker).
+        milestones:
+          - slug: the-ambient-default
+            name: The Ambient Default
+            description: >-
+              At least 5% of adults use the AI assistant of an always-on wearable on a typical day.
+            details:
+              - >-
+                Always-on wearable: glasses, a pendant, a band or the like, made to be worn through the
+                day, whose assistant can see or hear what its wearer does (a camera, or listening for
+                context). An assistant with no senses of its own, answering a wake word from earbuds, a
+                watch or a phone, does not count, nor does using the wearable only to film, play music or take calls.
+              - >-
+                Judged at the frontier: the adults of at least one country of 50M+ people, by a
+                representative survey asking about use the previous day or daily use; worldwide
+                diffusion is not required.
+          - slug: the-silent-prompt
+            name: The Silent Prompt
+            description: >-
+              A wearable on sale lets a new user write anything silently at 40 words per minute, at
+              most 1 word in 10 wrong.
+            precursors: [silent-input-wpm-new-user]
+            details:
+              - >-
+                The KPI's rules (any wording, no audible speech, no keys, no personal training, word
+                error rate ≤10%), met by a device anyone can buy, measured by a peer-reviewed study or
+                an independent test, not the maker's own figures. 40 words per minute is a little faster than typing on a phone.
+          - slug: the-speed-of-thought
+            name: The Speed of Thought
+            description: >-
+              Someone writes anything silently at 150 words per minute, the pace of conversation, at
+              most 1 word in 20 wrong.
+            precursors: [silent-input-wpm-max]
+            details:
+              - >-
+                Any channel without audible speech or keys counts: an implanted brain-computer
+                interface, a wristband, silent speech. One user in a lab is enough, with a decoder
+                trained on them, but the text must be decoded live, not reconstructed afterwards.
+              - >-
+                Conversation, at about 150 words per minute, already runs near the 10 bits per second
+                of thought, so this is the speed that matters; on Zheng & Meister's account, faster output
+                would outrun the mind.
+          - slug: total-recall
+            name: Total Recall
+            description: >-
+              1 million people actively use a product that records their day and answers questions
+              about it.
+            details:
+              - >-
+                The product captures the wearer's day as it goes (audio or video, all day or most of
+                it), not chosen recordings such as meetings, and answers questions about any of it.
+                Active: monthly active users, as published by the maker or a market tracker; sales
+                and sign-ups do not count. A single product must reach the million; products are not
+                added together.
+          - slug: the-write-path
+            name: The Write Path
+            description: >-
+              A blind person reads text or recognizes faces through a brain implant alone.
+            details:
+              - >-
+                The implant stimulates the brain itself (the visual cortex or thalamus); retinal and
+                optic-nerve implants do not count, and any remaining eyesight must play no part.
+                Reading means sentences of words not known in advance, at a normal print size or larger
+                and at least 10 words a minute (single letters, which today's implants already convey,
+                are not enough); recognizing faces means telling apart people they know by their faces
+                alone. Reported in a peer-reviewed study or to a regulator.
+        challenges:
+          - slug: the-cognitive-bottleneck
+            name: The Cognitive Bottleneck
+            description: >-
+              Thought runs at about 10 bits per second. Can an exobrain raise how much a person gets
+              done, or does the bottleneck just move to wherever the person must still read, judge and
+              decide?
+          - slug: always-on-intelligence
+            name: Always-On Intelligence
+            description: >-
+              Running capable AI on the body all day: battery, heat and weight, and the trade-off
+              between a small model on the device and a smarter one in the cloud, each with its own
+              cost and delay.
+          - slug: great-io-ux
+            name: Great I/O UX
+            description: >-
+              Input and output that are discreet, instant and need no training. Voice is public, touch
+              needs hands and a screen needs eyes; silent speech, muscle signals, gaze and brain
+              interfaces compete, and none has won.
+          - slug: social-license
+            name: Social License
+            description: >-
+              Wearers record the people around them, and ambient and neural data are intimate. Who
+              may capture them, keep them and train AI on them?
+          - slug: deskilling-and-agency
+            name: Deskilling and Agency
+            description: >-
+              Does handing memory and thinking to an exobrain weaken the mind it serves? And when the
+              wearer follows its prompts, who is deciding?
       - id: knowledge-beyond
         title: The Knowledge Beyond
         intro: >-

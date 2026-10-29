@@ -47,7 +47,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the mecha
 # $GE_DATA, default <mechanism>/data (gitignored here). See DESIGN.md §7.
 DATA = os.environ.get("GE_DATA") or os.path.join(ROOT, "data")
 SECTIONS = ["robots-software", "robots-hardware", "rockets", "fusion", "health",
-            "climate", "knowledge-beyond", "society-cohesion"]
+            "climate", "exobrain", "knowledge-beyond", "society-cohesion"]
 EVENT_KINDS = {"achievement", "announcement", "projection", "setback", "data",
                "analysis", "policy", "retraction"}
 RELS = {"update", "retraction", "confirmation", "delay", "followup"}

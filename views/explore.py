@@ -1618,7 +1618,7 @@ def legend_html() -> str:
 
 
 ICONS = {"robots-software": "💻", "robots-hardware": "🦾", "rockets": "🚀", "fusion": "⚡", "health": "🧬",
-         "climate": "🌍", "knowledge-beyond": "🔭", "society-cohesion": "🤝", "robots-and-automation": "🤖"}
+         "climate": "🌍", "exobrain": "🧠", "knowledge-beyond": "🔭", "society-cohesion": "🤝", "robots-and-automation": "🤖"}
 ACTIVITY_WEEKS = 16  # the activity histogram (events per week)
 CARD_INDS, CARD_MAJOR = 4, 3  # a supplemental card: its first indicators, its latest major events
 STREAM_N = 100  # events in the news stream (+ the status changes over the same span)
