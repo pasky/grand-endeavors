@@ -687,8 +687,9 @@ endeavors:
                 Ambient Default tests, from surveys; once a regular measure of it exists, it replaces
                 this KPI.
 
-                **Status:** green when the record rose in the last 3 years (records are set rarely, so a
-                12-month window would flicker).
+                **Status:** green when the record grew at least as much over the last 3 years as over the
+                3 before (records are set rarely, so a 12-month window would flicker); yellow when it grew
+                less, red when it did not grow.
         milestones:
           - slug: the-ambient-default
             name: The Ambient Default
