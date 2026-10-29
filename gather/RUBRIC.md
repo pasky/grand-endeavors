@@ -542,7 +542,9 @@ goes in the label and the rationale.
   by its publication; one that formalises or re-analyses a finding already
   public with its numbers (a 2026 paper on a marathon run and timed in 2024)
   counts by the first report, so before the window it is context, not an
-  advance. The event's `date` is the default; the claim overrides it.
+  advance. The event's `date` is the default; when the claim dates the
+  finding apart from it, the item's `result_date` (YYYY[-MM[-DD]], never after
+  the event's publication) holds that date, and the window and aging use it \*.
 - **Advance**: a demonstrated result in the window on the problem itself, as
   the framework words it (description and details): a measurement, an
   experiment, a deployment, a proof, a trial readout. Not advances:
@@ -582,7 +584,8 @@ verdicts when the window's setbacks undo or block the route its advances are
 on.
 
 - \* Checked against `basis.advances` (`{event, what, corroborated,
-  substantive}`) and `basis.setbacks` (`{event, what}`): every listed event
+  substantive, result_date?}`) and `basis.setbacks` (`{event, what,
+  result_date?}`): every listed event
   is in `evidence` and in the window, a substantive advance is corroborated
   and a verified event, Setback lists a setback, Advancing a substantive
   advance, Inching a corroborated advance and none substantive, Stalled no

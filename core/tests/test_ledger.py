@@ -462,11 +462,14 @@ def main():
          and has(v7("red", "Stalled: x", [dict(small, corroborated=True)]), "no corroborated advance"))
     case("challenge v6 records keep their rules (no corroborated field)",
          ca(status="yellow", label="Inching: x", b={"advances": [small]}) == [])
-    kpi_corr = dict(A(id="kc", target="kpi", status="red", label="Off track: x", made_at="2026-09-28"),
-                    rubric="v7", rubric_correction="v7")
-    case("rubric v7 changed only challenge rules: a KPI or milestone cannot take its correction",
-         has(ledger.check_hysteresis("climate", [A(id="k0", target="kpi", status="yellow", label="Progressing: x",
-                                                    rubric="v6"), kpi_corr], cev), "changed only the rules"))
+    case("rubric v7 changed only challenge rules: a milestone cannot take its correction, a challenge can",
+         has(ledger.check_assessment(A(rubric="v7", rubric_correction="v7"), topics, cev), "changed only the rules")
+         and not has(v7("green", "Advancing: x", [dict(big, corroborated=True)], ), "changed only the rules"))
+    case("challenge v7: an advance may be dated apart from its event (result_date: when its finding first "
+         "became public), never after the event's publication",
+         has(v7("green", "Advancing: x", [dict(big, corroborated=True, result_date="2024-11")]), "outside the window")
+         and has(v7("green", "Advancing: x", [dict(big, corroborated=True, result_date="2026-04")]), "no later than")
+         and v7("green", "Advancing: x", [dict(big, corroborated=True, result_date="2026-02")]) == [])
     cprev = C(id="cp", status="green", label="Advancing: x", made_at="2026-10-01")
     cnext = C(id="cn", status="red", label="Stalled: x", made_at="2027-02-01", evidence=["2026-03-01-dac"],
               b={"window": {"from": "2026-02-01", "to": "2027-02-01"}, "advances": []})

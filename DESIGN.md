@@ -174,7 +174,8 @@ expected content, but it is not checked:
   milestone that probably fails has no median and is red. Under v1 it was
   free text;
 - challenge (RUBRIC.md §7): `rule, window: {from, to}, advances: [{event, what,
-  corroborated (since v7), substantive}], setbacks: [{event, what}], prospects, prev, change_note`,
+  corroborated (since v7), substantive, result_date?}], setbacks: [{event, what, result_date?}],
+  prospects, prev, change_note` (result_date: when the finding first became public, if not the event's date),
   checked: the window is the 12 months to made_at, the listed events are
   evidence dated in it, and the status agrees with them. Its verdict words are
   Advancing, Inching, Stalled and Setback;

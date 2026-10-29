@@ -269,9 +269,11 @@ every failure scenario of 10% or more names its reference class with counts, or 
 can be counted and gives a sensitivity (RUBRIC.md §4.1 step 5).
 For each challenge record (RUBRIC.md §7; look up every event in basis.advances and basis.setbacks) check:
 (a) each advance is on the challenge as framework.yaml words it (description and details), not a
-neighbouring problem; a demonstrated result, not an announcement, plan or model; marked corroborated
+neighbouring problem; a demonstrated result, not an announcement or plan (nor a model, unless the
+challenge's goal is itself a model or theory); marked corroborated
 only if it rests on more than its proponent's word; marked substantive only if also a step change,
-not a refinement; and its key finding first became public in the window (RUBRIC.md §7); (b) significant setbacks in the
+not a refinement; and its key finding first became public in the window (RUBRIC.md §7; a
+result_date must be set where the claim dates the finding apart from the event); (b) significant setbacks in the
 window are not missing, including ones tagged with other topics of the section; (c) the status follows
 §7 from what survives; (d) the label and rationale match the cited events' numbers and claim no more.
 SEVERITY: MAJOR = a factual error vs the ledger, a superseded or corrected claim relied on, the

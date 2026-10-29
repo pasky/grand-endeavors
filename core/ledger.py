@@ -153,6 +153,12 @@ def day(s: str) -> dt.date:
     return dt.date.fromisoformat(s)
 
 
+def date_start(s: str) -> dt.date:
+    """First day covered by a YYYY / YYYY-MM / YYYY-MM-DD date."""
+    import kpi
+    return kpi.obs_range(s)[0]
+
+
 def date_end(s: str) -> dt.date:
     """Last day covered by a YYYY / YYYY-MM / YYYY-MM-DD date."""
     import kpi
@@ -178,10 +184,17 @@ def in_momentum_window(e: dict, made_at: dt.date) -> bool:
     return end > momentum_from(made_at) and start <= made_at
 
 
-def momentum_events(a: dict) -> list[str]:
-    """The event ids a challenge assessment's basis lists as advances or setbacks."""
+def momentum_items(a: dict) -> list[dict]:
+    """The advances and setbacks a challenge assessment's basis lists."""
     basis = a.get("basis") if isinstance(a.get("basis"), dict) else {}
-    return [x.get("event") for k in ("advances", "setbacks") for x in basis.get(k) or [] if isinstance(x, dict)]
+    return [x for k in ("advances", "setbacks") for x in basis.get(k) or [] if isinstance(x, dict)]
+
+
+def momentum_date(x: dict, e: dict) -> dict:
+    """What the window is judged on for an advance or setback x of event e (gather/RUBRIC.md §7): the
+    event, or (v7) the item's result_date, when its key finding first became public, if the
+    assessor dated it apart from the event (a 2026 paper on a run reported in 2024: 2024-11)."""
+    return {"date": x["result_date"]} if x.get("result_date") else e
 
 
 # --- framework (framework.yaml: the endeavor definitions) ---------------------
@@ -621,9 +634,15 @@ def check_momentum(at: str, a: dict, basis: dict, evs: dict[str, dict]) -> list[
             eid = x["event"]
             if eid not in (a.get("evidence") or []):
                 errs.append(f"{at}: basis.{k} event '{eid}' is not in evidence")
-            elif eid in evs and _valid_date(evs[eid].get("date", "")) and not in_momentum_window(evs[eid], made):
-                errs.append(f"{at}: basis.{k} event '{eid}' (dated {evs[eid]['date']}) is outside the window "
-                            f"{want['from']}..{want['to']}")
+            elif x.get("result_date") is not None and not (
+                    _valid_date(x["result_date"]) and eid in evs and _valid_day(evs[eid].get("published", ""))
+                    and date_start(str(x["result_date"])) <= day(evs[eid]["published"])):
+                errs.append(f"{at}: basis.{k} '{eid}': result_date must be a YYYY[-MM[-DD]] date no later than "
+                            "the event's publication")
+            elif eid in evs and _valid_date(momentum_date(x, evs[eid]).get("date", "")) \
+                    and not in_momentum_window(momentum_date(x, evs[eid]), made):
+                errs.append(f"{at}: basis.{k} event '{eid}' (dated {momentum_date(x, evs[eid])['date']}) is outside "
+                            f"the window {want['from']}..{want['to']}")
             elif k == "advances" and x.get("substantive") is True and eid in evs \
                     and evs[eid].get("verification", {}).get("status") not in ("verified", "corrected"):
                 errs.append(f"{at}: substantive advance '{eid}' is not a verified event (legacy cannot establish it)")
@@ -686,6 +705,10 @@ def check_assessment(a: dict, topics: set[str], evs: dict[str, dict]) -> list[st
                             "(gather/RUBRIC.md rule 8)")
             if a.get("rubric_correction") not in (None, a["rubric"]):
                 errs.append(f"{at}: rubric_correction must be the record's rubric '{a['rubric']}'")
+            scope = RUBRIC_SCOPE.get(a.get("rubric_correction"))
+            if scope and not str(a["target"]).startswith(scope):
+                errs.append(f"{at}: rubric {a['rubric_correction']} changed only the rules of {scope}* targets; "
+                            f"{a['target']} cannot take its correction")
             if a["rubric"] != "v1" and str(a["target"]).startswith("milestone:") \
                     and a["status"] not in ("unknown", "achieved") and isinstance(basis, dict) and "eta" in basis:
                 errs += check_eta(at, basis["eta"], a["status"], a["made_at"], a["rubric"])
@@ -1078,10 +1101,6 @@ def check_hysteresis(section: str, ass: list[dict], evs: dict[str, dict], obs: l
                                 f"to {target} (once per target per audit; gather/RUBRIC.md rule 8)")
                 elif not a.get("rubric_correction"):
                     continue
-            if a.get("rubric_correction") and not str(target).startswith(RUBRIC_SCOPE.get(a["rubric_correction"], "")):
-                errs.append(f"assessment {a['id']}: rubric {a['rubric_correction']} changed only the rules of "
-                            f"{RUBRIC_SCOPE[a['rubric_correction']]}* targets; {target} cannot take its correction")
-                continue
             if a.get("rubric_correction"):
                 # a correction re-judges a record made under an OLDER rubric; never one already under its version
                 if rank(prev.get("rubric")) >= rank(a["rubric_correction"]):
@@ -1367,8 +1386,8 @@ def evidence_digest(section: str, target: str, when: dt.date) -> str:
 def aged_out(a: dict, evs: dict[str, dict], when: dt.date) -> bool:
     """gather/RUBRIC.md §7: an advance or setback that challenge assessment `a` relied on has left
     the 12-month window as of `when` (so its momentum may change without new evidence)."""
-    return any(e in evs and _valid_date(evs[e].get("date", "")) and not in_momentum_window(evs[e], when)
-               for e in momentum_events(a))
+    return any(x.get("event") in evs and _valid_date(momentum_date(x, evs[x["event"]]).get("date", ""))
+               and not in_momentum_window(momentum_date(x, evs[x["event"]]), when) for x in momentum_items(a))
 
 
 def stale_targets(section: str, until: dt.date, force: bool = False) -> list[tuple[str, str]]:
