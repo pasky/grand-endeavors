@@ -397,7 +397,10 @@ exponential *is* evidence, and it must be extrapolated as an exponential.
 
 1. \* A status change needs at least one evidence record with known_at after
    the previous assessment's made_at. For a KPI, a newer observation of its
-   assessed metric also counts; for a challenge, an advance or setback the
+   assessed metric also counts, and so does a year passing since the previous
+   assessment (its window has moved: a sparse series, such as a record that
+   stands until beaten, can leave the window without a new observation, so the
+   KPI is re-assessed then); for a challenge, an advance or setback the
    previous assessment relied on that has since left the 12-month window (§7).
    Exceptions: a rubric correction (rule 4), an
    audit correction (rule 8), and moves to or from `unknown`.

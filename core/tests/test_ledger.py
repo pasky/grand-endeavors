@@ -606,6 +606,15 @@ def main():
     kf = dict(A(id="kf", target="kpi", status="red", label="Regressing: x", made_at="2026-02-01"), basis=kb)
     case("hysteresis: a KPI status change may rest on a newer observation of its assessed metric",
          ledger.check_hysteresis("climate", [kp, kf], evs2, ledger.observations("climate")) == [])
+    kq = dict(kf, made_at="2025-09-01", evidence=[])
+    case("hysteresis: a year after the previous KPI assessment its status may change without new evidence",
+         ledger.check_hysteresis("climate", [kp, dict(kq, made_at="2026-06-01")], evs2) == []
+         and has(ledger.check_hysteresis("climate", [kp, kq], evs2), "hysteresis"))
+    write_jsonl(f"{kpi.ROOT}/k.jsonl", [dict(kp, made_at="2026-09-28")])
+    ledger.merge("climate", [], [], [f"{kpi.ROOT}/k.jsonl"])
+    stale_k = lambda d: "kpi" in [t for t, _ in ledger.stale_targets("climate", d)]
+    case("the KPI is stale a year after its latest assessment (its window has moved)",
+         not stale_k(dt.date(2027, 9, 27)) and stale_k(dt.date(2027, 9, 28)))
     case("kpi spec: an assessed metric that is not required (yet) is an error; the hint names an ended week",
          has(ledger.check_kpi_spec("climate", dt.date(2026, 10, 17)), "not required as of 2026-10-17")
          and has(ledger.check_kpi_spec("climate", dt.date(2026, 10, 17)), "last week 2026-W41"))

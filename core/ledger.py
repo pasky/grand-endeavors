@@ -1081,6 +1081,8 @@ def check_hysteresis(section: str, ass: list[dict], evs: dict[str, dict], obs: l
                 spec = kpi_assessment_spec(section) or {}
                 newer_obs = any(r["metric"] == spec.get("assessed_metric") and tier(r)
                                 and day(prev["made_at"]) < known_at(r) <= day(a["made_at"]) for r in obs)
+            if target == "kpi":  # gather/RUBRIC.md rule 1: a year on, the window has moved
+                newer_obs = newer_obs or kpi_window_moved(prev["made_at"], day(a["made_at"]))
             elif obs and (pre := fw_precursors(section).get(target)):  # a milestone moves on its precursor series
                 newer_obs = any(r["metric"] in pre and tier(r)
                                 and day(prev["made_at"]) < known_at(r) <= day(a["made_at"]) for r in obs)
@@ -1350,6 +1352,16 @@ def evidence_digest(section: str, target: str, when: dt.date) -> str:
     return hashlib.sha1("\n".join(items).encode()).hexdigest()[:16]
 
 
+KPI_REJUDGE_DAYS = 365  # gather/RUBRIC.md rule 1: a KPI's window has moved a year since its last judgment
+
+
+def kpi_window_moved(prev_made_at: str, when: dt.date) -> bool:
+    """gather/RUBRIC.md rule 1: a year has passed since the KPI assessment made at prev_made_at, so
+    its trend window has moved (a sparse series, e.g. a record that stands until beaten, can leave
+    the window without any new observation) and the KPI is re-judged, its status free to change."""
+    return (when - day(prev_made_at)).days >= KPI_REJUDGE_DAYS
+
+
 def aged_out(a: dict, evs: dict[str, dict], when: dt.date) -> bool:
     """gather/RUBRIC.md §7: an advance or setback that challenge assessment `a` relied on has left
     the 12-month window as of `when` (so its momentum may change without new evidence)."""
@@ -1361,7 +1373,8 @@ def stale_targets(section: str, until: dt.date, force: bool = False) -> list[tup
     """Assessment targets (kpi, milestones, challenges) needing a (re)assessment as of `until`:
     never assessed, or their evidence digest changed since the latest assessment
     (assessments without a digest: evidence published after made_at), or (a challenge) an
-    advance or setback it relied on left the 12-month window. Returns
+    advance or setback it relied on left the 12-month window, or (the KPI) a year has passed
+    since its latest assessment (its window has moved). Returns
     [(target, next free assessment id)]."""
     valid = sorted(t for t in valid_topics(section) if t.startswith(("milestone:", "challenge:"))
                    or (t == "kpi" and kpi_assessment_spec(section)))  # no KPI spec => not assessable (gather/RUBRIC.md)
@@ -1387,6 +1400,8 @@ def stale_targets(section: str, until: dt.date, force: bool = False) -> list[tup
                 newer = any(r["metric"] in pre and tier(r) and since < known_at(r) <= until for r in observations(section))
         if a is not None and not newer and t.startswith("challenge:"):
             newer = aged_out(a, {e["id"]: e for e in events(section)}, until)
+        if a is not None and not newer and t == "kpi":
+            newer = kpi_window_moved(a["made_at"], until)
         if newer or force:
             base = f"{until}-{t.replace(':', '-')}"
             aid, n = base, 1

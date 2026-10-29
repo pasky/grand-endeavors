@@ -27,13 +27,6 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       forbid systematic compilation without written permission while its API docs allow
       non-commercial use: consider asking data@manifold.markets.
 
-- [ ] **A KPI status does not expire as its window slides** (2026-10-29, review of the exobrain
-      section): `ledger.py stale` re-opens a KPI only on new evidence; only challenges age out
-      (RUBRIC §7). A sparse record series (exobrain's silent-input record, rockets' $/kg) can
-      keep a green status after its last record has left the window, until some unrelated new
-      evidence triggers a re-assessment. Fix: re-open a KPI when its last assessment's window
-      no longer covers today (basis.window), like a challenge's aging advance.
-
 - [ ] **Nothing measures task horizons at the frontier** (2026-10-18): METR stopped, and
       SWE-Marathon cannot resolve the frontier (its 80% horizon sits near 10 h for every frontier
       model), so the KPI's ECI line is unchecked where it extrapolates, and the task-horizon
