@@ -387,6 +387,12 @@ def main():
     stale_c = lambda d: "challenge:permanent-removal" in [t for t, _ in ledger.stale_targets("climate", d)]
     case("a challenge is stale once the advance it relied on leaves the 12-month window",
          not stale_c(dt.date(2027, 2, 28)) and stale_c(dt.date(2027, 3, 2)))
+    fresh_c = not stale_c(dt.date(2026, 9, 29))
+    write_jsonl(stg, [ev("2026-09-10-plant-cancelled", "2026-09-10", "A storage plant was cancelled after failing tests.",
+                         topics=("kpi",), kind="setback")])
+    ledger.merge("climate", [stg])
+    case("a setback under another topic of the section makes a challenge stale (§7 seeks them section-wide)",
+         fresh_c and stale_c(dt.date(2026, 9, 29)))
     case("assessment ties on made_at: the later appended record wins",
          (write_jsonl(ledger.path("assessments", "climate"), [dict(a, id="x-9", label="old"), dict(a, id="x-10", label="new")]) or True)
          and ledger.assessment_as_of("climate", until)["milestone:the-bend"]["label"] == "new")
@@ -447,8 +453,11 @@ def main():
     case("challenge: a partial date ends no later than its publication",
          has(ca(status="green", label="Advancing: x", b={"advances": [dict(big, event="2025-09-01-old")]}),
              "outside the window"))
+    ub = {k: "x" for k in ledger.BASIS_UNKNOWN}
     case("challenge: 'unknown' only without any verified event on it",
-         has(ca(status="unknown", label="Unassessed: x", b={k: "x" for k in ledger.BASIS_UNKNOWN}), "not 'unknown'"))
+         has(ca(status="unknown", label="Unassessed: x", b=ub), "not 'unknown'"))
+    case("challenge: an 'unknown' made before its events entered the ledger stays valid",
+         not has(ca(status="unknown", label="Unassessed: x", b=ub, made_at="2026-09-27"), "not 'unknown'"))
     small = {"event": "2026-03-01-dac", "what": "x", "substantive": False}
     v7 = lambda st, lab, adv, **b: ca(status=st, label=lab, rubric="v7", b=dict(advances=adv, **b))
     case("challenge v7: every advance says whether it is corroborated; a substantive one must be",

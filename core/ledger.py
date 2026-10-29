@@ -715,10 +715,14 @@ def check_assessment(a: dict, topics: set[str], evs: dict[str, dict]) -> list[st
             if challenge and a["status"] != "unknown" and isinstance(basis, dict) and not (want - set(basis)) \
                     and _valid_day(a["made_at"]):
                 errs += check_momentum(at, a, basis, evs)
+            # effective as of made_at, and already in the ledger then (retrieved): evidence found later
+            # must not invalidate a judgment made before it was there
             if challenge and a["status"] == "unknown" and _valid_day(a["made_at"]) and any(
-                    a["target"] in (e.get("topics") or []) and not e.get("withdrawn")
+                    a["target"] in (e.get("topics") or [])
                     and e.get("verification", {}).get("status") in ("verified", "corrected")
-                    and _valid_day(e.get("published", "")) and known_at(e) <= day(a["made_at"]) for e in evs.values()):
+                    and _valid_day(e.get("retrieved", "")) and day(e["retrieved"]) <= day(a["made_at"])
+                    for e in effective_events([e for e in evs.values() if _valid_day(e.get("published", ""))],
+                                              day(a["made_at"]))):
                 errs.append(f"{at}: an open challenge with verified events is judged, not 'unknown' (gather/RUBRIC.md §7)")
     if a["target"] not in topics - {"beyond"}:
         errs.append(f"{at}: unknown target '{a['target']}'")
@@ -1365,13 +1369,17 @@ def evidence_digest(section: str, target: str, when: dt.date) -> str:
     """Fingerprint of the verified evidence available for `target` as of `when`:
     effective non-legacy events tagged with it (ids, so replacements count), and
     for the KPI the effective non-legacy values of the required metrics, for a
-    milestone those of its precursor series (fw_precursors). Stored on
+    milestone those of its precursor series (fw_precursors), for a challenge also the section's
+    setback and retraction events under other topics (gather/RUBRIC.md §7). Stored on
     assessments at merge time; a different current digest means new or late-
     discovered evidence, whatever its publication date."""
     import hashlib
     import kpi
-    items = sorted(e["id"] for e in effective_events(events(section), when)
-                   if target in e["topics"] and e["verification"]["status"] != "legacy")
+    eff = effective_events(events(section), when)
+    items = sorted(e["id"] for e in eff if target in e["topics"] and e["verification"]["status"] != "legacy")
+    if target.startswith("challenge:"):  # gather/RUBRIC.md §7 seeks setbacks section-wide, whatever their tags
+        items += sorted(f"setback:{e['id']}" for e in eff if e.get("kind") in ("setback", "retraction")
+                        and target not in e["topics"] and e["verification"]["status"] != "legacy")
     if target == "kpi":
         reg = kpi.load_registry(section)[0] or {}
         req = {m for m, row in reg.items() if kpi.required_active(row, when)}
