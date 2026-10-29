@@ -43,7 +43,11 @@ owner, after the first 21 challenge statuses had no red one): Inching needs
 a corroborated advance and Stalled covers a field with only claims,
 refinements, models or plans, since no advance at all never happens in an
 active field; a result counts from when its key finding first became public;
-setbacks are weighed as seriously as advances (§7). v7 changes only §7: a
+setbacks are weighed as seriously as advances (§7); clarified 2026-10-29
+after its first run turned 12 of 21 red, mostly as Setback: a setback is a
+reversal (not a benchmark showing the problem unsolved) meeting the same
+evidence bar as an advance, and minor setbacks without a corroborated advance
+are Stalled. v7 changes only §7: a
 `rubric_correction` "v7" is for challenge targets (checked). KPI rules are
 unchanged in v2–v7, milestone rules in v6–v7. Any change in meaning is a new rubric version (rule 4).
 
@@ -555,25 +559,28 @@ goes in the label and the rationale.
 - **Corroborated** (v7): the advance rests on more than its proponent's
   word: peer review, an independent benchmark or measurement, a
   replication, a regulator's decision, or a third party that saw or measured
-  the result (not press relaying the proponent's announcement).
+  the result (not press relaying the proponent's announcement). The advance's
+  `what` names it ("peer-reviewed in Nature", "FDA approval").
 - **Substantive advance**: a corroborated advance from a verified
   (non-legacy) event that is a step change rather than a refinement: a new
   capability or regime, a multi-fold gain on a measured quantity, an
   independent replication that turns a claim into an established result.
-- **Setback**: a result in the window that shows the problem harder or
-  further away: a failed trial, a retraction, a safety finding, a flagship
-  programme cancelled or paused, a deployment that underperformed or was
-  withdrawn. Look for them among all the section's events in the window, not
-  only those tagged with the challenge, and weigh them as seriously as the
-  advances: news gathering surfaces press releases more readily than
-  failures.
+- **Setback**: a reversal in the window: something expected to work that
+  failed (a trial, a test, a deployment), a result retracted or shown false,
+  a safety finding that halts work, a flagship programme cancelled or paused
+  for technical reasons. A measurement that the problem is still unsolved (a
+  benchmark most systems fail) is where the problem stands, not a setback.
+  A setback meets the same evidence bar as an advance: a third party reports
+  it, or the party it hurts does (a company halting its own trial). Look for
+  setbacks among all the section's events in the window, not only those
+  tagged with the challenge.
 
 Decide in this order; the first that holds is the status:
 
 | status | verdict | when |
 |---|---|---|
 | unknown | Unassessed | no verified event on the challenge at all \* |
-| red | Setback | the window's setbacks outweigh its corroborated advances |
+| red | Setback | material setbacks outweigh the window's corroborated advances |
 | green | Advancing | at least one substantive advance |
 | yellow | Inching | corroborated advances, none of them substantive |
 | red | Stalled | no corroborated advance: only claims, refinements the proponent alone reports, models or plans, or nothing |
@@ -581,7 +588,9 @@ Decide in this order; the first that holds is the status:
 Inching is real, checked progress, however modest; Stalled is a field that
 is busy without showing that the problem moved. Setback wins over the other
 verdicts when the window's setbacks undo or block the route its advances are
-on.
+on. Minor setbacks (a skipped demonstration, one failed small payload) with no
+corroborated advance are Stalled, not Setback: list them, but the verdict is
+Stalled.
 
 - \* Checked against `basis.advances` (`{event, what, corroborated,
   substantive, result_date?}`) and `basis.setbacks` (`{event, what,
@@ -589,10 +598,9 @@ on.
   is in `evidence` and in the window, a substantive advance is corroborated
   and a verified event, Setback lists a setback, Advancing a substantive
   advance, Inching a corroborated advance and none substantive, Stalled no
-  corroborated advance and no setback (a setback against no corroborated
-  advance is a Setback). What is left to judgment (and so to the rationale)
-  is whether an advance is corroborated or substantive and whether the
-  setbacks outweigh the advances: with a substantive advance and the Setback
+  corroborated advance. What is left to judgment (and so to the rationale)
+  is whether an advance is corroborated or substantive, whether a setback is
+  a material reversal, and whether the setbacks outweigh the advances: with a substantive advance and the Setback
   verdict, the rationale says why the setback weighs more.
 - Stalled still cites evidence: the latest events that show where the problem
   stands, even from before the window.

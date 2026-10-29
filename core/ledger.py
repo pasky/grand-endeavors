@@ -651,8 +651,8 @@ def check_momentum(at: str, a: dict, basis: dict, evs: dict[str, dict]) -> list[
     real = [x for x in items["advances"] if not v7 or x.get("corroborated") is True]  # v6: any advance counts
     rule = {"green": (big, "needs a substantive advance"),
             "yellow": (real and not big, "needs " + ("corroborated " if v7 else "") + "advances, none of them substantive"),
-            "red": ((not real and not items["setbacks"]) if verdict == "Stalled" else bool(items["setbacks"]),
-                    ("Stalled needs no " + ("corroborated " if v7 else "") + "advance and no setback")
+            "red": ((not real and (v7 or not items["setbacks"])) if verdict == "Stalled" else bool(items["setbacks"]),
+                    ("Stalled needs no corroborated advance" if v7 else "Stalled needs no advance and no setback")
                     if verdict == "Stalled" else "Setback needs a setback")}
     ok, why = rule.get(a["status"], (True, ""))
     if not ok:

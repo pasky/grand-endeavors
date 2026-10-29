@@ -158,8 +158,8 @@ A milestone with an "assumes:" entry in framework.yaml is judged as if that assu
 "ETA ~YYYY*" (or "P(by 2100) NN%*" without a median), and basis.blockers reports the gate's real state.
 Open challenges (targets challenge:<slug>): follow RUBRIC.md §7, not the ETA steps (no eta-notes
 section, no forecast): list the window's advances (each marked corroborated and substantive, or not)
-and setbacks in basis (look for setbacks among all the section's events, and weigh them as seriously
-as the advances), choose the status they imply, and write the label and rationale as current status
+and setbacks in basis (setbacks are reversals with the same evidence bar as advances, sought among
+all the section's events; say in each advance's "what" what corroborates it), choose the status they imply, and write the label and rationale as current status
 and prospects. Judge results, never the number of events.
 If the rubric cannot judge a target (e.g. its KPI series does not cover the
 window), write status "unknown" with the label "Unassessed: <reason>" and the
@@ -273,8 +273,10 @@ neighbouring problem; a demonstrated result, not an announcement or plan (nor a 
 challenge's goal is itself a model or theory); marked corroborated
 only if it rests on more than its proponent's word; marked substantive only if also a step change,
 not a refinement; and its key finding first became public in the window (RUBRIC.md §7; a
-result_date must be set where the claim dates the finding apart from the event); (b) significant setbacks in the
-window are not missing, including ones tagged with other topics of the section; (c) the status follows
+result_date must be set where the claim dates the finding apart from the event); (b) each setback is a material
+reversal (not a measurement that the problem is still unsolved) reported by a third party or by the
+party it hurts, and significant ones are not missing, including ones tagged with other topics of the
+section; minor setbacks without a corroborated advance make Stalled, not Setback; (c) the status follows
 §7 from what survives; (d) the label and rationale match the cited events' numbers and claim no more.
 SEVERITY: MAJOR = a factual error vs the ledger, a superseded or corrected claim relied on, the
 wrong quantity, arithmetic that does not reproduce, an unattributed or falsely attributed move,
