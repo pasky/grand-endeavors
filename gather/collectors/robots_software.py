@@ -21,7 +21,7 @@ among models RELEASED by the obs date, from the current file vintages):
                              Index automation-rate frontier (rli-automation-by-release)
 The -v2 ids are the second ECI calibration (CONVERSIONS); the first one's ids (no suffix:
 horizon-{50,80}-software-eci, horizon-{50,80}-blended, horizon-80-gap-*) are retired after
-2026-W43 and no longer collected; their rows stay in the ledger. The RLI-only ids did not change.
+2026-W44 and no longer collected; their rows stay in the ledger. The RLI-only ids did not change.
 The same three at 50% success (horizon-50-*) are collected alongside, and so are directly
 measured horizons on SWE-Marathon (swe-marathon-h80/h50-by-release: METR's method on 20 long
 software tasks, gather/collectors/swe_marathon.py), the check on the ECI conversion at the
@@ -62,8 +62,8 @@ CONVERSIONS (frozen; changing one changes what the horizon ids mean -> new ids)
     -3.9 points) and raised most 2025-26 ones (up to +1.6) while leaving the frontier within ~1
     point: 4.45 -> 4.80 ECI points per doubling over the same 20 pairs, a frontier 80% horizon
     0.32 doublings lower. GPT-5.3 Codex (the first fit's top pair, 4 benchmarks) had left the ECI
-    file before that (gone by 2026-11-03), which barely moved the fit (data
-    ledger/audits/2026-11-06-eci-bayesian).
+    file before that (gone by 2026-11-03); alone it would have steepened the line (4.49 -> 4.38),
+    so the flattening is the Bayesian method's (data ledger/audits/2026-11-06-eci-bayesian).
     ECI is a general index (maths, knowledge, games, software, professional work) whose inputs
     include METR's horizons and RLI themselves; refitting ECI without them moved no model by more
     than 0.22 points (data ledger/audits/2026-10-18-eci-overlap, on the earlier ECI method).
@@ -94,8 +94,9 @@ CROSS-CHECKS (not KPI inputs; the task-horizon driver's tripwire in data drivers
   terminal-bench-4-pass-by-release: release-cohort frontier of the Terminal-Bench 4.0 resolution
     rate (%, any agent/effort configuration; terminal_bench.py). Its expert time estimates do not
     predict failures, so it gives no horizon, only an independent (non-ECI) pace signal, and a
-    capped one: 41 of 65 tasks grade rules the instructions never state (Preference Model,
-    2026-10-19; on its fixed port Claude Sonnet 5.5 passes 89% vs 63%), so it flattens near ~65%.
+    distorted one: 41 of 65 tasks grade rules the instructions never state (Preference Model,
+    2026-10-19; on its fixed port Claude Sonnet 5.5 passes 89% vs 63%), so its rates understate
+    capability and a stall in them is weak evidence.
   Other candidate horizon sources, checked and rejected: data ledger/audits/2026-10-18-horizon-sources.
   Calibration lab effects (recorded, not applied): mean residual of the second calibration's 20
   pairs at 80% Anthropic +0.04 +- 0.17 doublings (8 models), OpenAI -0.05 +- 0.15 (10), Google

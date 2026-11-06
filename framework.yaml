@@ -153,7 +153,7 @@ endeavors:
                   command-line tasks, not part of ECI): a horizon needs agents to fail more often on the tasks
                   that take human experts longer, and here they do not, so it gives no horizon to compare with
                   the conversion. Its best success rate is only a second, ECI-independent reading of the pace,
-                  and one with a hidden ceiling: [one review](https://preferencemodel.com/blog/terminal-bench-4-is-saturated/)
+                  and one held down by grading flaws: [one review](https://preferencemodel.com/blog/terminal-bench-4-is-saturated/)
                   found that 41 of the 65 tasks it examined grade on rules the instructions never state, so
                   correct work can fail (with those fixed, one model passed 89% instead of 63%).
               metrics: [swe-marathon-h80-by-release, horizon-80-gap-swe-marathon-v2, horizon-80-gap-metr-v2,

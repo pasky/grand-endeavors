@@ -36,18 +36,18 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       measured human hours from ~1 h to weeks (so the frontier's 80% point falls inside the
       range), run on frontier models as they ship, per-trial results public.
 - [ ] **GDPx as an ECI-independent cross-check** (2026-11-06): SemiAnalysis's GDPx v1.0 (206 agentic
-      tasks, 11 domains, best model 12%) ranks the 16 models it shares with ECI almost as ECI does
-      (Spearman 0.91, 0.98 without its safety-classifier domains; data
+      tasks, 11 domains, best model 12%) ranks the 17 models it shares with ECI almost as ECI does
+      (Spearman 0.92, 0.98 without its safety-classifier domains; data
       ledger/audits/2026-11-06-eci-bayesian section 8), but it is one snapshot of models released
       2026-07..10 with no task lengths, so no horizon and no pace yet. When a second version or later
       models appear, collect its best score by release date like terminal-bench-4-pass-by-release
       (the data sits as JSON in the site's JS bundle, no stable endpoint: fail loudly on format changes).
       Recheck its independence if Epoch adds it to ECI.
-- [ ] **Terminal-Bench 4.0 cross-check is capped** (2026-11-06): 41 of its 65 reviewed tasks grade
+- [ ] **Terminal-Bench 4.0 cross-check is distorted** (2026-11-06): 41 of its 65 reviewed tasks grade
       rules the instructions never state (Preference Model, 2026-10-19; on its fixed port Claude Sonnet
-      5.5 passes 89% vs 63%), so terminal-bench-4-pass-by-release flattens near ~65% whatever the
-      capability. Replace it with the fixed port if per-model results for it get published, else drop
-      it from the pace reading once it stalls.
+      5.5 passes 89% vs 63%), so terminal-bench-4-pass-by-release understates capability and a stall
+      in it is weak evidence. Replace it with the fixed port if per-model results for it get
+      published.
 - [ ] **Released frontier vs METR's acceleration claim** (2026-11-06): METR judges Anthropic's
       internal pace about 2x its 2024-25 rate (AECI, internal models); the released ECI frontier
       shows none yet (18.3 -> 17.4 points per year around 2025-10-07). The task-horizon driver's pace

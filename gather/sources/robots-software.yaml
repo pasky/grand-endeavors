@@ -60,7 +60,7 @@ sources:
       Resolution rates of agent/model configurations on 66 terminal tasks (expert estimates 0.75-60 h,
       5 trials each; per-trial results on hub.harborframework.com); the collector keeps the release-cohort
       frontier (terminal-bench-4-pass-by-release), a pace cross-check of the KPI independent of ECI. Its
-      rates are capped below 100% by tasks that grade unstated rules (41 of 65 per Preference Model,
+      rates are held down by tasks that grade unstated rules (41 of 65 per Preference Model,
       preferencemodel.com/blog/terminal-bench-4-is-saturated, 2026-10-19).
     cadence: new models within days to weeks of release
     tier: primary
