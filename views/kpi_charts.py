@@ -22,9 +22,10 @@ import ledger
 
 CALIBRATION_JSON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                 "gather", "collectors", "robots_software_calibration.json")
-# every model AISI's cyber figure shows (the ledger series holds only the frontier steps); read off
-# the figure in that audit, which documents and verifies it
-AISI_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-10-18-aisi-cyber", "models.csv")
+# every model AISI's cyber figure shows (the ledger series holds only the frontier steps): read off
+# the figure in audit 2026-10-18-aisi-cyber, which documents and verifies it; this copy carries the
+# models' Bayesian ECI (2026-11-05), the scale of the second calibration the chart draws
+AISI_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-11-06-eci-bayesian", "aisi_models.csv")
 SEC = "robots-software"
 # series colours (also in the legends); METR measured = ink
 C_SW, C_RW, C_BL, C_METR, C_SWM, C_AISI = "#2563eb", "#d97706", "#7c3aed", "currentColor", "#0d9488", "#dc2626"
@@ -58,6 +59,12 @@ def _series(db, metric: str, unit_h: float = 1.0) -> list[tuple[dt.date, float, 
     return [(_date(r[0]), r[1] * unit_h, r[2] or "") for r in db.execute(
         "SELECT obs, value, note FROM current_obs WHERE section=? AND metric=? AND obs_kind='9999-99-99' "
         "AND obs_end <= (SELECT value FROM build_info WHERE key='as_of') ORDER BY obs", (SEC, metric))]
+
+
+def _calibrated(db, metric: str) -> list[tuple[dt.date, float, str]]:
+    """A series that depends on the ECI calibration: the current one's (-v2, fitted 2026-11-06), else
+    the first one's (an as-of view from before the refit, when only the unsuffixed ids existed)."""
+    return _series(db, metric + "-v2") or _series(db, metric)
 
 
 def pretty_model(mid: str) -> str:
@@ -169,15 +176,17 @@ class Plot:
                 f'{"".join(self.out)}</g></svg>{cap}</figure>')
 
 
-def _calibration(as_of: dt.date) -> dict | None:
+def _calibration(as_of: dt.date, part: str = "eci") -> dict | None:
     """The frozen conversions, from the day they were fitted (an earlier as-of view must not show
-    a calibration, or METR measurements, that did not exist yet)."""
+    a calibration, or METR measurements, that did not exist yet): part "eci" = the ECI line (refitted
+    2026-11-06), "rli" = the RLI conversion only (unchanged since it was adopted)."""
     try:
         with open(CALIBRATION_JSON, encoding="utf-8") as f:
             cal = json.load(f)
     except (OSError, ValueError):
         return None
-    return cal if str(as_of) >= cal.get("fitted", "9999") else None
+    fitted = cal["rli"].get("fitted", "9999") if part == "rli" else cal.get("fitted", "9999")
+    return cal if str(as_of) >= fitted else None
 
 
 def _aisi_models(as_of: dt.date) -> list[dict]:
@@ -238,9 +247,9 @@ def _hour_ticks(lo, hi):
 
 
 def task_horizon_timeline(db, as_of: dt.date) -> str:
-    sw = _series(db, "horizon-80-software-eci")
+    sw = _calibrated(db, "horizon-80-software-eci")
     rw = _series(db, "horizon-80-remote-rli")
-    bl = _series(db, "horizon-80-blended")
+    bl = _calibrated(db, "horizon-80-blended")
     metr = _series(db, "metr-80-horizon-by-release", 1 / 60)
     swm = _series(db, "swe-marathon-h80-by-release")
     aisi = _series(db, "aisi-cyber-h80-by-release")
@@ -248,7 +257,7 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
     rli = {d: v for d, v, _ in _series(db, "rli-automation-by-release")}
     if not (sw and rw and bl):
         return ""
-    cal = _calibration(as_of)
+    cal, rcal = _calibration(as_of), _calibration(as_of, "rli")
     start = dt.date(2023, 1, 1)
     metr = [p for p in metr if p[0] >= start]
     end = max(as_of, max(p[0] for p in sw + rw + swm))
@@ -274,11 +283,12 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
                 y = p.Y(hh)
                 p.add(f'<line x1="{p.w - p.mr}" x2="{xr}" y1="{y:.1f}" y2="{y:.1f}" stroke="{C_SW}"/>'
                       f'<text class="ax" x="{xr + 2}" y="{y + 3:.1f}" style="fill:{C_SW}">{e}</text>')
+    if rcal:
         xr = p.w - p.mr + 42
         p.add(f'<text class="ax" x="{xr - 2}" y="{p.mt - 4}" style="fill:{C_RW}">RLI</text>')
-        k80 = 2 ** (-math.log(4) / cal["rli"]["beta"])
+        k80 = 2 ** (-math.log(4) / rcal["rli"]["beta"])
         for r in (1, 2, 5, 10, 20, 50):
-            hh = rli_h50(r, cal) * k80
+            hh = rli_h50(r, rcal) * k80
             if p.y0 <= hh <= p.y1:
                 y = p.Y(hh)
                 p.add(f'<line x1="{xr - 4}" x2="{xr}" y1="{y:.1f}" y2="{y:.1f}" stroke="{C_RW}"/>'
@@ -332,7 +342,7 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
 
 def eci_calibration(db, as_of: dt.date) -> str:
     cal = _calibration(as_of)
-    sw = _series(db, "horizon-80-software-eci")
+    sw = _calibrated(db, "horizon-80-software-eci")
     eci = {d: v for d, v, _ in _series(db, "eci-frontier-by-release")}
     if not cal or not cal.get("pairs"):
         return ""
@@ -382,7 +392,7 @@ def eci_calibration(db, as_of: dt.date) -> str:
 
 
 def rli_conversion(db, as_of: dt.date) -> str:
-    cal = _calibration(as_of)
+    cal = _calibration(as_of, "rli")
     rw = _series(db, "horizon-80-remote-rli")
     rw50 = {d: v for d, v, _ in _series(db, "horizon-50-remote-rli")}
     rli = {d: v for d, v, _ in _series(db, "rli-automation-by-release")}

@@ -12,13 +12,16 @@ Usage:  uv run gather/collectors/robots_software.py --out FILE [--fixture DIR] [
             --write gather/collectors/robots_software_calibration.json keeps the pairs and the
             conversions' inputs for the dashboard's conversion charts
 
-The KPI (framework.yaml, metrics/kpi-assessment.csv) is horizon-80-blended: the geometric
+The KPI (framework.yaml, metrics/kpi-assessment.csv) is horizon-80-blended-v2: the geometric
 mean of two 80%-success task horizons in human-hours, both release-cohort series (the best
 among models RELEASED by the obs date, from the current file vintages):
-  horizon-80-software-eci    METR-equivalent software horizon converted from the Epoch
+  horizon-80-software-eci-v2 METR-equivalent software horizon converted from the Epoch
                              Capabilities Index frontier (eci-frontier-by-release)
   horizon-80-remote-rli      remote-freelance-work horizon converted from the Remote Labor
                              Index automation-rate frontier (rli-automation-by-release)
+The -v2 ids are the second ECI calibration (CONVERSIONS); the first one's ids (no suffix:
+horizon-{50,80}-software-eci, horizon-{50,80}-blended, horizon-80-gap-*) are retired after
+2026-W43 and no longer collected; their rows stay in the ledger. The RLI-only ids did not change.
 The same three at 50% success (horizon-50-*) are collected alongside, and so are directly
 measured horizons on SWE-Marathon (swe-marathon-h80/h50-by-release: METR's method on 20 long
 software tasks, gather/collectors/swe_marathon.py), the check on the ECI conversion at the
@@ -47,16 +50,23 @@ SOURCES
 
 CONVERSIONS (frozen; changing one changes what the horizon ids mean -> new ids)
   software: log2(METR horizon minutes) = a + b * ECI (ECI_CAL), one OLS fit per success level
-    over the 21 models in both METR's TH1.1 file and Epoch's ECI file (CALIBRATION_PAIRS; fitted
-    2026-10-16 on the ECI vintage of 2026-10-15): p50 4.415 ECI points per doubling, R^2 0.971,
-    residual sd 0.46 doublings; p80 4.492, R^2 0.966, 0.49. Frontier ECI above the top
-    calibration pair (156.76) is an extrapolation. METR's series is discontinued, so this
-    overlap will not grow; new calibration points must come from our own horizon fits (TODO.md).
+    over the 20 models in both METR's TH1.1 file and Epoch's ECI file (CALIBRATION_PAIRS; fitted
+    2026-11-06 on the ECI vintage of 2026-11-05, the first of Epoch's Bayesian ECI): p50 4.735
+    ECI points per doubling, R^2 0.978, residual sd 0.39 doublings; p80 4.803, R^2 0.971, 0.45.
+    Frontier ECI above the top calibration pair (GPT-5.4, 157.82) is an extrapolation. METR's
+    series is discontinued, so this overlap will not grow; new calibration points must come
+    from our own horizon fits (TODO.md).
+    History: the first calibration (ids without -v2; fitted 2026-10-16 on the 2026-10-15
+    vintage, 21 pairs: p50 4.415, p80 4.492 ECI points per doubling) no longer matches ECI's
+    scale. Epoch's Bayesian method (2026-11-04) lowered the 2023-24 calibration models (GPT-4
+    -3.9 points) and raised most 2025-26 ones (up to +1.6) while leaving the frontier within ~1
+    point: 4.45 -> 4.80 ECI points per doubling over the same 20 pairs, a frontier 80% horizon
+    0.32 doublings lower. GPT-5.3 Codex (the first fit's top pair, 4 benchmarks) had left the ECI
+    file before that (gone by 2026-11-03), which barely moved the fit (data
+    ledger/audits/2026-11-06-eci-bayesian).
     ECI is a general index (maths, knowledge, games, software, professional work) whose inputs
-    include METR's horizons and RLI themselves; refitting ECI without them moves no model by more
-    than 0.22 points (data ledger/audits/2026-10-18-eci-overlap). Only GPT-5.3 Codex matters: it
-    has 4 ECI benchmarks, one of them METR, and dropping that pair gives 4.38 ECI points per
-    doubling and a frontier horizon 14% higher (within the prediction error).
+    include METR's horizons and RLI themselves; refitting ECI without them moved no model by more
+    than 0.22 points (data ledger/audits/2026-10-18-eci-overlap, on the earlier ECI method).
   remote work: METR's method for benchmarks with only an overall score ("How Does Time
     Horizon Vary Across Domains?", METR 2025-07-14): P(success on a task of human length t)
     = 1 / (1 + exp(-BETA * (log2 h - log2 t))) with METR's average slope BETA = 0.6 per
@@ -72,7 +82,7 @@ CONVERSIONS (frozen; changing one changes what the horizon ids mean -> new ids)
     component changed, from the first date both exist.
 
 CROSS-CHECKS (not KPI inputs; the task-horizon driver's tripwire in data drivers.yaml reads the gaps)
-  horizon-80-gap-swe-marathon / -metr: per month (obs YYYY-MM, as of the month end or today), the
+  horizon-80-gap-swe-marathon-v2 / -metr-v2: per month (obs YYYY-MM, as of the month end or today), the
     mean over the source's frontier models of log2(measured 80% horizon) - log2(the ECI-converted
     80% horizon of the same model), in doublings. Frontier models = models measured by the source
     (SWE-Marathon: best configuration by h80; METR: its TH1.1 file, models mapped to ECI names in
@@ -83,12 +93,16 @@ CROSS-CHECKS (not KPI inputs; the task-horizon driver's tripwire in data drivers
     out-of-sample check if METR resumes); refitting on it is a reviewed change (--calibrate).
   terminal-bench-4-pass-by-release: release-cohort frontier of the Terminal-Bench 4.0 resolution
     rate (%, any agent/effort configuration; terminal_bench.py). Its expert time estimates do not
-    predict failures, so it gives no horizon, only an independent (non-ECI) pace signal.
+    predict failures, so it gives no horizon, only an independent (non-ECI) pace signal, and a
+    capped one: 41 of 65 tasks grade rules the instructions never state (Preference Model,
+    2026-10-19; on its fixed port Claude Sonnet 5.5 passes 89% vs 63%), so it flattens near ~65%.
   Other candidate horizon sources, checked and rejected: data ledger/audits/2026-10-18-horizon-sources.
-  Calibration lab effects at 80% (recorded, not applied; 2026-10-17): mean residual of the 21
-  calibration pairs Anthropic +0.19 +- 0.18 doublings (8 models), OpenAI -0.16 +- 0.14 (11),
-  Google +0.13 (2); at 50% Anthropic +0.39 +- 0.12, OpenAI -0.24 +- 0.10 (Epoch, 2025-12-12:
-  ECI underpredicted Claude horizons by ~30%).
+  Calibration lab effects (recorded, not applied): mean residual of the second calibration's 20
+  pairs at 80% Anthropic +0.04 +- 0.17 doublings (8 models), OpenAI -0.05 +- 0.15 (10), Google
+  +0.07 (2); at 50% Anthropic +0.26 +- 0.11, OpenAI -0.14 +- 0.11, Google -0.31. The first
+  calibration's were larger (80%: Anthropic +0.19, OpenAI -0.16; 50%: +0.39, -0.24; Epoch,
+  2025-12-12: ECI underpredicted Claude horizons by ~30%); the Bayesian ECI raised several Claude
+  calibration models (Opus 4.5 +1.6 points, Opus 4.1 +0.8).
 
 SERIES CHOICES
   - obs = the model's release date (the files have no evaluation dates): "best among models
@@ -132,8 +146,9 @@ EPOCH_URL = "https://epoch.ai/data/benchmark_data.zip"
 ECI_MEMBER = "epoch_capabilities_index/eci_scores.csv"
 RLI_MEMBER = "rli_external.csv"
 ECI, RLI = "eci-frontier-by-release", "rli-automation-by-release"
-SOFTWARE, REMOTE, BLEND = "horizon-50-software-eci", "horizon-50-remote-rli", "horizon-50-blended"
-SOFTWARE80, REMOTE80, BLEND80 = "horizon-80-software-eci", "horizon-80-remote-rli", "horizon-80-blended"
+# -v2: the second ECI calibration (ECI_CAL); the RLI series do not depend on it and keep their ids
+SOFTWARE, REMOTE, BLEND = "horizon-50-software-eci-v2", "horizon-50-remote-rli", "horizon-50-blended-v2"
+SOFTWARE80, REMOTE80, BLEND80 = "horizon-80-software-eci-v2", "horizon-80-remote-rli", "horizon-80-blended-v2"
 # horizon metric -> (component kind, success level); the blends combine the two kinds at one level
 HORIZONS = {SOFTWARE: ("software", "p50"), REMOTE: ("remote", "p50"), BLEND: ("blend", "p50"),
             SOFTWARE80: ("software", "p80"), REMOTE80: ("remote", "p80"), BLEND80: ("blend", "p80")}
@@ -141,12 +156,13 @@ ECI_START = "2023-03-14"
 SWE80, SWE50 = "swe-marathon-h80-by-release", "swe-marathon-h50-by-release"
 SWE_VERSION = "v1.1"   # the suite the swe-marathon-* ids measure; another version = new ids
 # cross-checks of the frozen ECI calibration (the task-horizon driver's tripwire, data drivers.yaml)
-GAP_SWE, GAP_METR = "horizon-80-gap-swe-marathon", "horizon-80-gap-metr"
+GAP_SWE, GAP_METR = "horizon-80-gap-swe-marathon-v2", "horizon-80-gap-metr-v2"
 GAP_WINDOW = 5   # ECI points below the month's ECI frontier that still count as frontier (~1 doubling)
 TB4 = "terminal-bench-4-pass-by-release"
 
 # METR TH1.1 model id -> Epoch ECI model name (models in both files; Mythos Preview, GPT-5.1
-# Codex Max and pre-2023 models have no ECI score).
+# Codex Max, GPT-5.3 Codex (in the ECI file until at least 2026-10-18, gone by 2026-11-03) and
+# pre-2023 models have no ECI score).
 CALIBRATION_PAIRS = {
     "gpt_4": "GPT-4 (Mar 2023)", "gpt_4_1106_inspect": "GPT-4 Turbo (Nov 2023)",
     "claude_3_opus_inspect": "Claude 3 Opus", "gpt_4_turbo_inspect": "GPT-4 Turbo (Apr 2024)",
@@ -155,13 +171,14 @@ CALIBRATION_PAIRS = {
     "o1_inspect": "o1", "claude_3_7_sonnet_inspect": "Claude 3.7 Sonnet", "o3_inspect": "o3",
     "claude_4_opus_inspect": "Claude Opus 4", "claude_4_1_opus_inspect": "Claude Opus 4.1",
     "gpt_5_2025_08_07_inspect": "GPT-5", "gemini_3_pro": "Gemini 3 Pro", "claude_opus_4_5_inspect": "Claude Opus 4.5",
-    "gpt_5_2": "GPT-5.2", "claude_opus_4_6_inspect": "Claude Opus 4.6", "gpt_5_3_codex": "GPT-5.3 Codex",
+    "gpt_5_2": "GPT-5.2", "claude_opus_4_6_inspect": "Claude Opus 4.6",
     "gemini_3_1_pro": "Gemini 3.1 Pro", "gpt_5_4": "GPT-5.4",
 }
 # log2(METR horizon minutes) = a + b * ECI, per success level (see --calibrate)
-ECI_CAL = {"p50": (-26.366541, 0.226507), "p80": (-28.242299, 0.222614)}
-ECI_CAL_FITTED = "2026-10-16"   # on the ECI vintage of 2026-10-15 (the module doc)
+ECI_CAL = {"p50": (-24.130195, 0.211192), "p80": (-26.127306, 0.208222)}
+ECI_CAL_FITTED = "2026-11-06"   # on the ECI vintage of 2026-11-05 (the module doc)
 BETA = 0.6
+RLI_ADOPTED = "2026-10-16"   # the RLI conversion (BETA, RLI_HIST): unchanged by the ECI refit
 CALIBRATION_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "robots_software_calibration.json")
 RLI_HIST = {"log10_lo": -0.31, "log10_hi": 2.43, "counts": [1, 9, 5, 10, 38, 36, 31, 27, 14, 16, 8, 4],
             "extremes_h": [0.2, 450.0]}
@@ -550,7 +567,8 @@ def main() -> int:
                "fitted": ECI_CAL_FITTED, "pairs_vintage": str(dt.date.today()),
                "eci_cal": {q: {"a": ab[0], "b": ab[1]} for q, ab in ECI_CAL.items()}, "refit": fits,
                "pairs": sorted(pairs, key=lambda p: p["eci"]),
-               "rli": {"beta": BETA, "hist": RLI_HIST, "h50_per_h80": 2 ** (math.log(4) / BETA)}}
+               "rli": {"fitted": RLI_ADOPTED, "beta": BETA, "hist": RLI_HIST,
+                       "h50_per_h80": 2 ** (math.log(4) / BETA)}}
         with open(a.write, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=1)
             f.write("\n")

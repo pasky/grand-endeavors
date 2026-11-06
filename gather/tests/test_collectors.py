@@ -212,21 +212,22 @@ case("metr: YYYY-MM ledger dates of the metric are re-stated as of the month end
      [("metr-80-horizon-by-release", "2024-04")]["value"] == "0.93")
 
 # --- robots-software (Epoch ECI + RLI -> task horizons) ---------------------------------
-# fixtures: benchmark_data.zip = rows of Epoch's 2026-10-15 zip (the 21 calibration models and a
-# few later ones, plus one score-less row); eci-calibration/ = METR's full final TH1.1 file.
+# fixtures: benchmark_data.zip = ECI rows of Epoch's 2026-11-05 zip (the first Bayesian ECI: the 20
+# calibration models and a few later ones, plus one score-less row) and RLI rows of its 2026-10-15
+# zip; eci-calibration/ = METR's full final TH1.1 file.
 rs = robots_software
 epoch = rs.epoch_members(common.fetch_bytes(rs.EPOCH_URL, FIX))
 eci_ms = rs.eci_models(epoch[rs.ECI_MEMBER])
 _, full_metr = rs.models(common.fetch(rs.URL, os.path.join(FIX, "eci-calibration")))
 cals = {q: rs.calibrate(full_metr, eci_ms, q) for q in rs.ECI_CAL}
-case("eci: the frozen calibrations are the OLS fits over all 21 METR/ECI pairs, per success level (provenance)",
-     all(c["n"] == 21 and abs(c["a"] - rs.ECI_CAL[q][0]) < 1e-6 and abs(c["b"] - rs.ECI_CAL[q][1]) < 1e-6
+case("eci: the frozen calibrations are the OLS fits over all 20 METR/ECI pairs, per success level (provenance)",
+     all(c["n"] == 20 and abs(c["a"] - rs.ECI_CAL[q][0]) < 1e-6 and abs(c["b"] - rs.ECI_CAL[q][1]) < 1e-6
          for q, c in cals.items()))
 with open(rs.CALIBRATION_JSON, encoding="utf-8") as f:
     cj = json.load(f)
 case("the dashboard's calibration file matches the frozen conversions (rewrite it: --calibrate --write)",
      {q: (v["a"], v["b"]) for q, v in cj["eci_cal"].items()} == rs.ECI_CAL and cj["rli"]["beta"] == rs.BETA
-     and cj["rli"]["hist"] == rs.RLI_HIST and len(cj["pairs"]) == 21
+     and cj["rli"]["hist"] == rs.RLI_HIST and len(cj["pairs"]) == 20
      and all(abs(cj["refit"][q]["b"] - rs.ECI_CAL[q][1]) < 1e-6 for q in rs.ECI_CAL))
 sys.path.insert(0, os.path.join(os.path.dirname(GATHER), "views"))
 import kpi_charts  # noqa: E402
