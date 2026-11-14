@@ -82,9 +82,9 @@ CROSS-CHECKS (not KPI inputs; the task-horizon driver's tripwire in data drivers
     the tripwire's consecutive months): withdraw it by hand. A new METR model needs its ECI name in CALIBRATION_PAIRS (that is the
     out-of-sample check if METR resumes); refitting on it is a reviewed change (--calibrate).
   terminal-bench-4-1-pass-by-release: release-cohort frontier of the Terminal-Bench 4.1 resolution
-    rate (%, any agent/effort configuration; terminal_bench.py). Its expert time estimates did not
-    predict failures on 4.0 (same tasks; not re-checked on 4.1's grading), so it gives no horizon,
-    only an independent (non-ECI) pace signal. It replaced terminal-bench-4-pass-by-release (4.0,
+    rate (%, any agent/effort configuration; terminal_bench.py). Its expert time estimates do not
+    predict failures (checked on 4.0 and again on 4.1's grading), so it gives no horizon, only an
+    independent (non-ECI) pace signal. It replaced terminal-bench-4-pass-by-release (4.0,
     retired after 2026-W45; the leaderboard page no longer serves it):
     4.1 re-graded the same trials, so the 4.0 rows stay as they were and are not re-stated.
   Other candidate horizon sources, checked and rejected: data ledger/audits/2026-10-18-horizon-sources.
