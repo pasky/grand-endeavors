@@ -53,15 +53,17 @@ sources:
       time-horizon suite, agent failure analyses.
     cadence: irregular
     tier: primary
-  - name: Terminal-Bench 4.0 leaderboard (Stanford / Laude Institute / Harbor)
-    url: https://www.tbench.ai/leaderboard/terminal-bench/4.0
+  - name: Terminal-Bench 4.1 leaderboard (Stanford / Laude Institute / Harbor)
+    url: https://www.tbench.ai/leaderboard/terminal-bench/4.1
     items: [kpi]
     covers: >-
       Resolution rates of agent/model configurations on 66 terminal tasks (expert estimates 0.75-60 h,
-      5 trials each; per-trial results on hub.harborframework.com); the collector keeps the release-cohort
-      frontier (terminal-bench-4-pass-by-release), a pace cross-check of the KPI independent of ECI. Its
-      rates are held down by tasks that grade unstated rules (41 of 65 per Preference Model,
-      preferencemodel.com/blog/terminal-bench-4-is-saturated, 2026-10-19).
+      5 trials each; per-trial results on hub.harborframework.com); 4.1 (2026-11) re-graded 4.0's tasks
+      and trials with hardened verifiers. The collector keeps the release-cohort frontier
+      (terminal-bench-4-1-pass-by-release; 4.0's terminal-bench-4-pass-by-release is retired), a pace
+      cross-check of the KPI independent of ECI. Its rates are held down by tasks that grade unstated
+      rules (41 of 65 on 4.0 per Preference Model, preferencemodel.com/blog/terminal-bench-4-is-saturated,
+      2026-10-19; 4.1 moved rates by under 3 pp).
     cadence: new models within days to weeks of release
     tier: primary
     collector: true

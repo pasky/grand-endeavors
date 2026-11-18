@@ -40,12 +40,13 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       (Spearman 0.92, 0.98 without its safety-classifier domains; data
       ledger/audits/2026-11-06-eci-bayesian section 8), but it is one snapshot of models released
       2026-07..10 with no task lengths, so no horizon and no pace yet. When a second version or later
-      models appear, collect its best score by release date like terminal-bench-4-pass-by-release
+      models appear, collect its best score by release date like terminal-bench-4-1-pass-by-release
       (the data sits as JSON in the site's JS bundle, no stable endpoint: fail loudly on format changes).
       Recheck its independence if Epoch adds it to ECI.
-- [ ] **Terminal-Bench 4.0 cross-check is distorted** (2026-11-06): 41 of its 65 reviewed tasks grade
+- [ ] **Terminal-Bench cross-check is distorted** (2026-11-06): 41 of the 65 reviewed 4.0 tasks grade
       rules the instructions never state (Preference Model, 2026-10-19; on its fixed port Claude Sonnet
-      5.5 passes 89% vs 63%), so terminal-bench-4-pass-by-release understates capability and a stall
+      5.5 passes 89% vs 63%; 4.1's re-grading moved rates by under 3 pp), so
+      terminal-bench-4-1-pass-by-release understates capability and a stall
       in it is weak evidence. Replace it with the fixed port if per-model results for it get
       published.
 - [ ] **Released frontier vs METR's acceleration claim** (2026-11-06): METR judges Anthropic's

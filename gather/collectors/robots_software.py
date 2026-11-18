@@ -91,12 +91,15 @@ CROSS-CHECKS (not KPI inputs; the task-horizon driver's tripwire in data drivers
     models (an ECI refit moved the window) fails loudly like any held date (a stale row could fake
     the tripwire's consecutive months): withdraw it by hand. A new METR model needs its ECI name in CALIBRATION_PAIRS (that is the
     out-of-sample check if METR resumes); refitting on it is a reviewed change (--calibrate).
-  terminal-bench-4-pass-by-release: release-cohort frontier of the Terminal-Bench 4.0 resolution
+  terminal-bench-4-1-pass-by-release: release-cohort frontier of the Terminal-Bench 4.1 resolution
     rate (%, any agent/effort configuration; terminal_bench.py). Its expert time estimates do not
-    predict failures, so it gives no horizon, only an independent (non-ECI) pace signal, and a
-    distorted one: 41 of 65 tasks grade rules the instructions never state (Preference Model,
-    2026-10-19; on its fixed port Claude Sonnet 5.5 passes 89% vs 63%), so its rates understate
-    capability and a stall in them is weak evidence.
+    predict failures (checked on 4.0 and again on 4.1's grading), so it gives no horizon, only an
+    independent (non-ECI) pace signal, and a distorted one: 41 of 65 of the 4.0 tasks grade rules the
+    instructions never state (Preference Model, 2026-10-19; on its fixed port Claude Sonnet 5.5
+    passes 89% vs 63%) and 4.1's re-grading moved rates by under 3 pp, so its rates understate
+    capability and a stall in them is weak evidence. It replaced terminal-bench-4-pass-by-release
+    (4.0, retired after 2026-W45; the leaderboard page no longer serves it): 4.1 re-graded the same
+    trials, so the 4.0 rows stay as they were and are not re-stated.
   Other candidate horizon sources, checked and rejected: data ledger/audits/2026-10-18-horizon-sources.
   Calibration lab effects (recorded, not applied): mean residual of the second calibration's 20
   pairs at 80% Anthropic +0.04 +- 0.17 doublings (8 models), OpenAI -0.05 +- 0.15 (10), Google
@@ -159,7 +162,7 @@ SWE_VERSION = "v1.1"   # the suite the swe-marathon-* ids measure; another versi
 # cross-checks of the frozen ECI calibration (the task-horizon driver's tripwire, data drivers.yaml)
 GAP_SWE, GAP_METR = "horizon-80-gap-swe-marathon-v2", "horizon-80-gap-metr-v2"
 GAP_WINDOW = 5   # ECI points below the month's ECI frontier that still count as frontier (~1 doubling)
-TB4 = "terminal-bench-4-pass-by-release"
+TB41 = terminal_bench.ID   # terminal-bench-4-pass-by-release (4.0) retired after 2026-W45
 
 # METR TH1.1 model id -> Epoch ECI model name (models in both files; Mythos Preview, GPT-5.1
 # Codex Max, GPT-5.3 Codex (in the ECI file until at least 2026-10-18, gone by 2026-11-03) and
@@ -433,7 +436,7 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
         for metric, q in ((SWE80, "h80"), (SWE50, "h50")):
             swm[metric].append({"id": model, "release": rel, "value": Decimal(repr(f[q])), "ci": ci})
 
-    # cross-checks of the calibration: monthly gaps (measured - converted), Terminal-Bench 4.0 rates
+    # cross-checks of the calibration: monthly gaps (measured - converted), Terminal-Bench 4.1 rates
     eci_all = [(m["release"], float(m["value"])) for m in eci_models(files[ECI_MEMBER])]
     eci_of = {m["id"]: float(m["value"]) for m in eci_models(files[ECI_MEMBER])}
     measured = {
@@ -456,7 +459,7 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
            "ci": f"; {r['n_trials']} trials, 95% CI +-{r['ci95']} pp"} for r in
           terminal_bench.rows(common.fetch(terminal_bench.URL, os.path.join(fixture, "tbench") if fixture else None))]
 
-    series = {ECI: eci, RLI: rli, SWE80: steps(swm[SWE80]), SWE50: steps(swm[SWE50]), TB4: steps(tb)}
+    series = {ECI: eci, RLI: rli, SWE80: steps(swm[SWE80]), SWE50: steps(swm[SWE50]), TB41: steps(tb)}
     for metric, (kind, q) in HORIZONS.items():
         if kind != "blend":
             series[metric] = eci if kind == "software" else rli_h
@@ -469,7 +472,7 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
         kind, q = HORIZONS.get(metric, ("raw", ""))
         parts = [at(eci, when), at(rli_h, when)] if kind == "blend" else [at(series[metric], when)]
         if None in parts:
-            src = (swe_marathon.INDEX_URL if metric in (SWE80, SWE50) else terminal_bench.URL if metric == TB4
+            src = (swe_marathon.INDEX_URL if metric in (SWE80, SWE50) else terminal_bench.URL if metric == TB41
                    else EPOCH_URL)
             raise SystemExit(f"{metric} {obs}: held in the ledger, but no model of the current "
                              f"{src} vintage covers that date (withdraw the rows by hand)")
@@ -480,9 +483,9 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
         elif metric in (SWE80, SWE50):
             add(metric, obs, m["value"], 3, swe_marathon.INDEX_URL,
                 f"{tag} best by release date: {m['id']} (best configuration by h80{m['ci']})")
-        elif metric == TB4:
+        elif metric == TB41:
             add(metric, obs, m["value"], 2, terminal_bench.URL,
-                f"{tag} best Terminal-Bench 4.0 resolution rate by model release date: {m['id']}, released "
+                f"{tag} best Terminal-Bench 4.1 resolution rate by model release date: {m['id']}, released "
                 f"{m['release']}{m['ci']}")
         elif kind in ("software", "remote"):
             h, what = horizon(kind, q, m)
@@ -498,7 +501,7 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
     first = max(eci[0]["release"], rli_h[0]["release"])
     for b in (BLEND, BLEND80):
         new[b] = sorted({d for d in new[ECI] + [m["release"] for m in rli_h] if d >= first})
-    for metric in (ECI, RLI, *HORIZONS, SWE80, SWE50, TB4):
+    for metric in (ECI, RLI, *HORIZONS, SWE80, SWE50, TB41):
         for obs in new[metric]:
             emit(metric, obs, dt.date.fromisoformat(obs), True)
         for obs in sorted(held.get(metric, set()) - set(new[metric])):

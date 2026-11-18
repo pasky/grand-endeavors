@@ -149,15 +149,16 @@ endeavors:
                 - **METR check:** the same comparison for METR's own models, in-sample (the line was fitted on
                   them). It ends in May 2026 at −1.0 (METR's last model has no ECI score): by then only GPT-5.4
                   was still near the frontier, and METR measured it at half what the line gives it.
-                - **[Terminal-Bench 4.0](https://www.tbench.ai/leaderboard/terminal-bench/4.0)** (long
+                - **[Terminal-Bench 4.1](https://www.tbench.ai/leaderboard/terminal-bench/4.1)** (long
                   command-line tasks, not part of ECI): a horizon needs agents to fail more often on the tasks
                   that take human experts longer, and here they do not, so it gives no horizon to compare with
                   the conversion. Its best success rate is only a second, ECI-independent reading of the pace,
                   and one held down by grading flaws: [one review](https://preferencemodel.com/blog/terminal-bench-4-is-saturated/)
-                  found that 41 of the 65 tasks it examined grade on rules the instructions never state, so
-                  correct work can fail (with those fixed, one model passed 89% instead of 63%).
+                  of the same tasks (version 4.0) found that 41 of the 65 it examined grade on rules the
+                  instructions never state, so correct work can fail (with those fixed, one model passed 89%
+                  instead of 63%); 4.1's re-grading moved scores by under 3 points.
               metrics: [swe-marathon-h80-by-release, horizon-80-gap-swe-marathon-v2, horizon-80-gap-metr-v2,
-                        terminal-bench-4-pass-by-release]
+                        terminal-bench-4-1-pass-by-release]
             - title: "UK AISI's cyber time horizon: checks the conversion's slope (hours per ECI point), not its level"
               text: |-
                 The [UK AI Security Institute](https://www.aisi.gov.uk/blog/how-fast-is-autonomous-ai-cyber-capability-advancing)
