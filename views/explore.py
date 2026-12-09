@@ -450,8 +450,8 @@ main{min-width:0;max-width:1060px;width:100%;margin:0 auto;padding:18px 28px}
 .trk{display:flex;flex-direction:column;gap:4px}.tt{font-weight:700;font-size:14px;margin-top:4px}
 .ct{display:flex;align-items:center;gap:6px}.actw{display:inline-flex;align-items:flex-end;gap:6px;font-size:11px;color:var(--mute);white-space:nowrap}
 .card{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);background:var(--card);
-border:1px solid var(--line);border-radius:12px;padding:12px 14px;transition:border-color .15s,transform .15s}
-.card:hover{border-color:var(--acc);transform:translateY(-1px)}
+border:1px solid var(--line);border-radius:12px;padding:12px 14px;transition:border-color .15s}
+.card:hover{border-color:var(--acc)}
 .ct{font-size:17px;font-weight:700}.ck{font-size:12px;color:var(--mute)}
 .cv{display:flex;align-items:center;gap:8px}.cv .hv b{font-size:22px}
 .cs{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -596,8 +596,21 @@ def link(url, text) -> str:
     return esc(text)
 
 
+def events_n(n: int, adj: str = "") -> str:
+    """'1 event', '3 older events'."""
+    return f"{n} {adj}event{'' if n == 1 else 's'}"
+
+
+CHECKED = {"verified", "corrected", "collector"}  # the normal state: checked against the source, no badge
+
+
 def badge(status) -> str:
     return f'<span class="badge b-{esc(status)}">{esc(status or "unverified")}</span>'
+
+
+def exception_badge(status) -> str:
+    """A record's verification badge, only when it is NOT the normal (checked) state."""
+    return "" if status in CHECKED else badge(status)
 
 
 def _metric_labels() -> dict[str, dict[str, str]]:
@@ -778,8 +791,6 @@ def kpi_tile(db: sqlite3.Connection, k: sqlite3.Row, empty: str = "no data yet")
         body += f'<div class="gap">update overdue since {esc(fmt_date(k["next_expected"]))}</div>'
     elif k["next_expected"]:
         body += f'<div class="d">next update due by {esc(fmt_date(k["next_expected"]))}</div>'
-    elif k["cadence"] == "irregular":
-        body += '<div class="d">updated irregularly</div>'
     return f'<div class="tile{" overdue" if k["overdue"] else ""}">{head}{body}</div>'
 
 
@@ -869,7 +880,7 @@ def event_li(e: sqlite3.Row, names: dict[str, str], succ: dict[str, str] | None 
     return (f'<li class="ev sig{sig}"{aid}>'
             f'<div class="meta">{esc(e["date"])} · {esc(e["kind"])} · '
             f'<span title="significance {sig}/3">{"●" * sig}{"○" * (3 - sig)}</span> · '
-            f'published {esc(e["known_at"])}{badge(e["verification_status"])}'
+            f'published {esc(e["known_at"])}{exception_badge(e["verification_status"])}'
             f'{CITED if cited else ""}{f" <span class=badge>{esc(note)}</span>" if note else ""}</div>'
             f'<div>{esc(e["claim"])}</div><div>{chips} {links}</div>{rels}</li>')
 
@@ -1031,7 +1042,7 @@ def assessment_html(m: sqlite3.Row, rationale: bool = True,
     # status was derived (the data window, benchmark, rubric rule, ETA method, ...) is audit detail: folded
     if outlook := [r for r in rows if r[0] in OUTLOOK_KEYS]:
         out.append(f'<dl class="basis">{dl(outlook)}</dl>')
-    by = f'<div class="mute small">by {esc(m["by"])} · {len(json.loads(m["evidence"] or "[]"))} evidence event(s)</div>'
+    by = f'<div class="mute small">by {esc(m["by"])} · {events_n(len(json.loads(m["evidence"] or "[]")), "evidence ")}</div>'
     if tech := [r for r in rows if r[0] not in OUTLOOK_KEYS]:  # the run that made it is audit detail too
         out.append(f'<details class="tech"><summary>{esc(tech_title)}'
                    f'</summary><dl class="basis">{dl(tech)}</dl>{by}</details>')
@@ -1054,7 +1065,7 @@ def events_ul(evs, names, succ, shown: set, limit: int | None = None, more: str 
     shown.update(e["id"] for e in evs)
     out = [event_li(e, names, succ, anchor=False) for e in evs[:limit]]
     if limit is not None and len(evs) > limit:
-        out.append(f'<li class="ev more-ev"><a href="{esc(more)}">+{len(evs) - limit} older event(s): '
+        out.append(f'<li class="ev more-ev"><a href="{esc(more)}">+{events_n(len(evs) - limit, "older ")}: '
                    "the section's event log</a></li>")
     return "<ul>" + "".join(out) + "</ul>"
 
@@ -1093,12 +1104,13 @@ def evidence_and_events(db, sec: str, topic: str, m: sqlite3.Row | None, names, 
 
 
 def evidence_fold(db, sec: str, topic: str, m: sqlite3.Row | None, names, succ, shown: set,
-                  other: str = "other event(s)") -> str:
+                  other: str = "") -> str:
     """evidence_and_events folded, its counts in the summary (a KPI's and a milestone's)."""
     cited = json.loads(m["evidence"] or "[]") if m and m["assessment_id"] else []
     n_other = len({e["id"] for e in topic_events(db, sec, topic)} - set(cited))
     what = ", ".join(x for x in ((f"{len(cited)} cited by the assessment" if cited else ""),
-                                 (f"{n_other} {other}" if n_other else "")) if x) or "none yet"
+                                 (f"{n_other} {other}" if n_other and other else
+                                  events_n(n_other, "other ") if n_other else "")) if x) or "none yet"
     return (f'<details class="kev"><summary>Evidence and news: {what}</summary><div class="more">'
             f'{evidence_and_events(db, sec, topic, m, names, succ, shown)}</div></details>')
 
@@ -1120,9 +1132,9 @@ def topic_li(db, sec: str, item: dict, m: sqlite3.Row | None, kind: str, names, 
             label = f'{momentum(m["status"], text=verdict)} {esc(rest.strip())}'
         st = (f'{label} <span class="mute">· assessed {esc(m["made_at"])}</span>'
               if assessed else '<span class="gap">not yet assessed</span>')
-        head += f'<span class="st">{st} <span class="mute">· {len(evs)} event(s)</span></span>'
+        head += f'<span class="st">{st} <span class="mute">· {events_n(len(evs))}</span></span>'
     else:
-        head += f'<span class="st mute">{len(evs)} event(s)</span>'
+        head += f'<span class="st mute">{events_n(len(evs))}</span>'
     body = ""
     if item.get("details"):
         body += '<ul class="md">' + "".join(f"<li>{md_inline(d)}</li>" for d in item["details"]) + "</ul>"
@@ -1477,7 +1489,7 @@ def section_html(db: sqlite3.Connection, s: sqlite3.Row, fsec: dict | None = Non
         return "".join(out) + "</section>"
     beyond = topic_events(db, sec, "beyond")
     if beyond:
-        out.append(f'<details class="news"><summary>Beyond the framework: {len(beyond)} event(s)</summary>'
+        out.append(f'<details class="news"><summary>Beyond the framework: {events_n(len(beyond))}</summary>'
                    f'<div class="more">{events_ul(beyond, names, succ, shown, TOPIC_EVENTS, log_page(sec) + "#t-beyond")}'
                    "</div></details>")
     # events no framework topic lists (e.g. tags of a since-changed framework): never silently dropped
@@ -1527,17 +1539,15 @@ def event_log_html(db: sqlite3.Connection, s: sqlite3.Row, as_of: dt.date, fw: d
         toc.append(f'<a href="#{esc(aid)}">{md_inline(name)} ({len(tevs)})</a>')
         body.append(f'<h3 id="{esc(aid)}">{md_inline(name)} ({len(tevs)})</h3><ul>{"".join(lis)}</ul>')
     title = f'{fw["title"]}{f" — {period}" if period else ""}: {s["title"]}, event log'
-    when = (f"period page <b>{esc(period)}</b>, the ledger as of its cutoff <b>{esc(as_of)}</b>, frozen"
-            if period else f"live ledger state as of <b>{esc(as_of)}</b>")
+    when = f"as of <b>{esc(as_of)}</b>" + (f" (period {esc(period)})" if period else "")
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f"<title>{esc(title)} (as of {esc(as_of)})</title><style>{CSS}</style></head><body class=\"log\">"
             f'<header><h1>{esc(s["title"])}: event log</h1>'
-            f'<div class="asof">All {len(evs)} events of this endeavor ({when}), newest first, under their '
-            f'first topic; under later topics, a link. <a href="{esc(home)}#{esc(sec)}">← dashboard</a></div>'
+            f'<div class="asof">All {events_n(len(evs))} {when}, newest first. An event with multiple topics '
+            f'is listed under the first and linked from the others. <a href="{esc(home)}#{esc(sec)}">← dashboard</a></div>'
             f'<nav>{"".join(toc)}</nav></header><main><section id="{esc(sec)}">{"".join(body)}</section>'
-            '<footer><p class="mute small">Generated by views/explore.py from the Grand Endeavors ledger.</p>'
-            "</footer></main></body></html>\n")
+            "</main></body></html>\n")
 
 
 def pages(as_of: dt.date, fw: dict | None = None, period: str | None = None,
@@ -1610,11 +1620,10 @@ def legend_html() -> str:
         "<p>An endeavor's milestones are either a <b>sequence</b> (each expected after the one before: "
         "numbered, joined by a line) or <b>independent fronts</b> (any order: cards). Its timeline puts "
         "them on one time axis: the median year and the 80% range of each ETA.</p>"
-        "<p>Everything shown comes from an append-only <b>ledger</b> of verified facts, each with its "
-        "sources and the date it became public. "
-        f'{badge("verified")} / {badge("corrected")}: checked against the source at intake. '
-        f'{badge("legacy")}: converted from the first (2025) pilot report, not verified at ingest. '
-        "“As of” means only what was public by that date is included.</p></div></details>")
+        "<p>Every fact shown is checked against its linked sources and carries the date it became public. "
+        f'The exception is {badge("legacy")}: entries carried over from the 2025 pilot report, not yet '
+        "checked. “As of” means only what was public by that date is included.</p>"
+        "</div></details>")
 
 
 ICONS = {"robots-software": "💻", "robots-hardware": "🦾", "rockets": "🚀", "fusion": "⚡", "health": "🧬",
@@ -1838,7 +1847,8 @@ def stream_html(db: sqlite3.Connection, as_of: dt.date, where: dict[str, tuple[s
                      "ORDER BY known_at DESC, significance DESC, date_end DESC, id DESC LIMIT ?",
                      (*secs, STREAM_N)).fetchall()
     since = evs[-1]["known_at"] if len(evs) == STREAM_N else ""
-    changes = [c for c in status_changes(db, since) if c["section"] in where]
+    # a first assessment is our bookkeeping, not news: only real changes go in the stream
+    changes = [c for c in status_changes(db, since) if c["section"] in where and c["prev"]]
     if not evs and not changes:
         return '<aside class="stream"><h3>Latest news</h3><div class="mute">no events yet</div></aside>'
     items: list[tuple[str, int, str]] = []
@@ -1846,7 +1856,7 @@ def stream_html(db: sqlite3.Connection, as_of: dt.date, where: dict[str, tuple[s
         sec = c["section"]
         pane, title = where[sec]
         a = f't-{sec}-{c["target"].replace(":", "-")}'
-        frm = f'{marker(c["prev"], c["kind"])}→' if c["prev"] else '<span class="mute">first assessed</span> '
+        frm = f'{marker(c["prev"], c["kind"])}→'
         items.append((c["day"], 0,
                       f'<li class="si chg x-{esc(pane)}"><a href="#{esc(a if a in anchors else sec)}">'
                       f'<span class="sm">{icon(sec)} {esc(title)} · status change</span>'
@@ -1905,7 +1915,7 @@ def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: st
     n_ev, n_leg = one("SELECT COUNT(*) FROM current_events"), \
         one("SELECT COUNT(*) FROM current_events WHERE verification_status='legacy'")
     n_sup = one("SELECT COUNT(*) FROM events WHERE NOT effective")
-    n_obs = one("SELECT COUNT(*) FROM observations")
+    n_obs = one("SELECT COUNT(*) FROM current_obs")
     gaps = db.execute("SELECT g.*, m.definition FROM gaps g JOIN metrics m USING (section, metric)").fetchall()
     cov = lambda s: covered is None or s in covered
     # endeavors: a section, or a group of sections shown as ONE endeavor (Robots and Automation:
@@ -1961,32 +1971,32 @@ def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: st
                 f'<b>{esc(as_of)}</b>, frozen. <a href="../">→ live dashboard</a></div>')
     else:
         when = ""
-    stats = (f'<div class="mute small">{n_ev} events ({n_ev - n_leg} verified, {n_leg} legacy'
-             f"{f'; {n_sup} superseded not shown' if n_sup else ''}) · {n_obs} observations · "
-             f"{len(gaps)} metric gap(s)</div>")
+    stats = (f'<div class="mute small">{events_n(n_ev)}'
+             + (f" ({n_leg} from the 2025 pilot report, not yet checked)" if n_leg else "")
+             + f" and {n_obs} data points."
+             + (f" Not shown: {events_n(n_sup, 'earlier ')} since corrected or replaced." if n_sup else "")
+             + "</div>")
     per = ("<p>Earlier periods: " + " · ".join(f'<a href="{esc(p)}/">{esc(p)}</a>' for p in periods) + "</p>"
            if periods else "")
     intro = (f'<div class="pane" id="intro"><div class="hero"><h1>{esc(title)}</h1>'
              f'<div class="tagline">{md_inline(fw["tagline"])}</div>'
-             f'<div class="asof">{"Frozen" if period else "Live"} ledger state as of <b>{esc(as_of)}</b> · '
-             f'{n_ev} events · {len(gaps)} data gap(s)</div></div>'
+             f'<div class="asof">As of <b>{esc(as_of)}</b></div></div>'
              f'<div class="manifesto">{md_block(fw["manifesto"])}</div>{legend_html()}'
              f'<h3>At a glance</h3><div class="cards">{"".join(cards)}</div>'
              + (f'<h3>Supplemental</h3><div class="cards">{"".join(supp_cards)}</div>' if supp_cards else "")
              + "</div>")
     side = (f'<nav class="side"><a class="brand" href="#intro"><b>{esc(fw["title"])}</b>'
             f'<span class="mute small">{"period " + esc(period) + ", " if period else ""}as of {esc(as_of)}</span></a>'
-            f'<a class="nv ov" href="#intro"><span class="nt"><span class="ic">✦</span>'
+            f'<a class="nv ov" href="#intro"><span class="nt">'
             f'<span class="nn">Introduction &amp; overview</span></span></a>{"".join(nav)}'
             + (f'<div class="ng">Supplemental</div>{"".join(supp_nav)}' if supp_nav else "")
             + '<div class="nleg small mute">' + "".join(f"<span>{dot(st)}{w}</span>" for st, w in (
                 ("green", "on track"), ("yellow", "behind pace"), ("red", "off track"), ("achieved", "achieved"),
                 ("unknown", "unassessed"), (None, "not yet assessed")))
-            + "<p>Per endeavor: the KPI's status dot and latest value (the series since the year shown), "
-              "then one dot per milestone (joined when they form a sequence).</p><p>"
+            + "<p>Dots: the KPI (by its value), then the milestones.</p><p>Latest news: "
             + "".join(f'<span class="rc {c}">{t}</span> ' for c, t in (("r-hot", "≤ 1 week"), ("r-warm", "≤ 1 month"),
                                                                      ("r-cold", "older")))
-            + "<br>how long ago its latest news was published</p></div></nav>")
+            + "</p></div></nav>")
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f"<title>{esc(title)} (as of {esc(as_of)})</title><style>{CSS}{selection_css(pane_ids, track_ids)}</style>"
@@ -1996,11 +2006,10 @@ def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: st
             + '<footer>' + stats
             + (f"<details><summary>Data gaps ({len(gaps)})</summary><ul>{gap_li}</ul></details>" if gaps else "")
             + per
-            + '<p class="mute small">Generated by views/explore.py from the Grand Endeavors ledger '
-              '(<a href="https://github.com/pasky/grand-endeavors-data">data</a>, '
+            + '<p class="mute small"><a href="https://github.com/pasky/grand-endeavors-data">Source data</a> · '
               '<a href="https://github.com/pasky/grand-endeavors">code and definitions</a>'
-            + ('' if period else ', <a href="ledger.sqlite">ledger.sqlite</a> for Datasette')
-            + ").</p></footer></main>"
+            + ('' if period else ' · <a href="ledger.sqlite">SQLite database</a> (browsable with Datasette)')
+            + "</p></footer></main>"
             + stream_html(db, as_of, where, anchors) + "</body></html>\n")
 
 
