@@ -45,14 +45,13 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
 
 ## Operations
 
-- [ ] 🤖 **A gather run that aborts mid-intake cannot resume** (2026-10-18 top-up: two intake
-      agents left helper scripts in the data root, the write-scope guard aborted the runs,
-      and the finished items' staged files were orphaned). The prompts now ask for scratch
-      files under `$STAGE/scratch/`, but nothing enforces that. The run was rescued by hand:
-      re-run the remaining items, copy the old staged files into the new staging dir before
-      verify, then record the old items' state. Fix: `RESUME=<staging dir>` in gather.sh that
-      skips the finished items and verifies and merges their files. Possibly also move stray
-      untracked files into scratch instead of aborting.
+- [ ] 🤖 **Stray files abort gather runs** (2026-10-18 top-up: helper scripts in the data root;
+      2026-12-10 catch-up: a fusion intake agent wrote its scratch and events file under the
+      *mechanism* checkout, and since all eight parallel runs shared that checkout, its guard
+      aborted five of them). The prompts give the scratch dir as an absolute path, and an
+      aborted run continues with `RESUME=<run id>` (gather.sh). Run parallel gathers from one
+      mechanism worktree per section. Possibly also move stray untracked files into scratch
+      instead of aborting.
 - [ ] 🤖 **The assess review cannot be re-run alone**: when the review stage fails (2026-10-18,
       rockets: the deep-mode reviewer died with "terminated"), the records are committed
       unreviewed. The only remedy is a full `FORCE=1 ONLY=...` re-assessment, which doubles
