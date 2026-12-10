@@ -1993,7 +1993,7 @@ def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: st
             + '<div class="nleg small mute">' + "".join(f"<span>{dot(st)}{w}</span>" for st, w in (
                 ("green", "on track"), ("yellow", "behind pace"), ("red", "off track"), ("achieved", "achieved"),
                 ("unknown", "unassessed"), (None, "not yet assessed")))
-            + "<p>Dots: the KPI (by its value), then the milestones.</p><p>Latest news: "
+            + "<p>Latest news: "
             + "".join(f'<span class="rc {c}">{t}</span> ' for c, t in (("r-hot", "≤ 1 week"), ("r-warm", "≤ 1 month"),
                                                                      ("r-cold", "older")))
             + "</p></div></nav>")
