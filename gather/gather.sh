@@ -114,7 +114,7 @@ while IFS='|' read -r topic name desc <&3; do
 	fi
 	SRC_TEXT="$(uv run $ROOT/gather/sources.py list "$SECTION" "$topic")"   # (assignment: aborts on error)
 	PRE="$(awk -F'|' -v t="$topic" '$1==t{print $2}' "$STAGE/precursors.txt")"
-	pi_run "intake-$slug" "$(cat <<EOF
+	INTAKE_PROMPT="$(cat <<EOF
 You are a news-intake researcher for "Grand Endeavors", a live tracker of
 humanity's progress. Section "$SECTION", watch item "$topic" ($name):
   $desc
@@ -183,6 +183,19 @@ important you saw that was published OUTSIDE the window. Never run git add/commi
 pipeline commits; a commit by you aborts the run).
 EOF
 )"
+	# a provider-side block/refusal (lib.sh PI_BLOCKED; 2026-12-10: health's in-vivo-rejuvenation intake
+	# refused twice in a row) is retried once in GATHER_FALLBACK_MODE (default deep); other failures abort
+	rm -f "$ev" "$ob"   # (RESUME re-gathers an item whose files did not lint)
+	PI_SOFT_FAIL=1; pi_run "intake-$slug" "$INTAKE_PROMPT"; PI_SOFT_FAIL=
+	if [ "$PI_RC" != 0 ] && [ -n "$PI_BLOCKED" ]; then
+		FB="${GATHER_FALLBACK_MODE:-deep}"
+		echo "WARN: intake $topic blocked by the provider; retrying in mode $FB" >&2
+		rm -f "$ev" "$ob"
+		PI_MODEL="$(pi_mode_model "$FB")"; PI_SOFT_FAIL=1
+		pi_run "intake-$slug-$FB" "$INTAKE_PROMPT"
+		PI_SOFT_FAIL=; PI_MODEL=""
+	fi
+	[ "$PI_RC" = 0 ] || { echo "ERROR: stage 'intake-$slug' failed (pi exit $PI_RC$( [ -n "$PI_BLOCKED" ] && echo ', provider block'))" >&2; exit "$PI_RC"; }
 	[ -f "$ev" ] || : > "$ev"
 	lint_obs=""; [ -f "$ob" ] && lint_obs="--obs $ob"   # (lint validates as if merged)
 	uv run $ROOT/core/ledger.py lint "$SECTION" --events "$ev" $lint_obs \
