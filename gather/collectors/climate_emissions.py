@@ -29,8 +29,9 @@ Choices:
     file's values, rounded half-up to 2 decimals (GCB headlines round to 0.1 GtCO2; two
     decimals keep consecutive years distinguishable for a peak tracker, far below the
     source's +-5 % (fossil) / +-0.7 GtC (land use) 1-sigma uncertainty).
-  - Only final years are in the file; GCB's current-year projection (e.g. 2025 in GCB 2025)
-    is published in the paper/key messages only and is not emitted here.
+  - Only final years are emitted. GCB 2025's file stopped at 2024 (its 2025 projection was in
+    the paper/key messages only); GCB 2026's file (v0.1) adds a 2026 row, the projection
+    (budget imbalance 0), so rows for the vintage year or later are dropped.
   - published: neither the file nor its download page states a release date -> basis seen
     (published = retrieved, an upper bound).
   - Notes cite the vintage and the inputs; where the ledger's effective value (e.g. a paper's
@@ -52,7 +53,7 @@ from decimal import Decimal
 import common
 
 SECTION = "climate"
-DATA_URL = "https://globalcarbonbudget.org/download/2341/"
+DATA_URL = "https://globalcarbonbudget.org/download/3700/"  # GCB 2026 (GCB 2025: download/2341/)
 SHEET = "Global Carbon Budget"
 FILE_RE = re.compile(r"^Global_Carbon_Budget_(\d{4})_v[\w.]+\.xlsx$")
 GTC_TO_GTCO2 = Decimal("3.664")
@@ -145,6 +146,11 @@ def parse_budget(data: bytes) -> list[tuple[str, Decimal, Decimal, Decimal]]:
     return out
 
 
+def final_years(budget, vintage_year: int):
+    """The budget rows before the vintage year (that year's row, if any, is GCB's projection)."""
+    return [b for b in budget if int(b[0]) < vintage_year]
+
+
 def to_gtco2(gtc: Decimal) -> str:
     return common.round_half_up(gtc * GTC_TO_GTCO2, 2)
 
@@ -174,10 +180,11 @@ def ledger_note(value: str, eff: dict | None) -> str:
 def collect(fixture: str | None, today: dt.date, collector: str, existing=()) -> list[dict]:
     reg = common.registry(SECTION)
     fname, data = fetch_xlsx(fixture)
-    vintage = f"GCB {FILE_RE.match(fname).group(1)}"
+    vintage_year = int(FILE_RE.match(fname).group(1))
+    vintage = f"GCB {vintage_year}"
     effective = common.ledger.obs_as_of("", rows=list(existing))
     rows = []
-    for metric, year, value, how in series(parse_budget(data)):
+    for metric, year, value, how in series(final_years(parse_budget(data), vintage_year)):
         label = "fossil CO2 net of the cement carbonation sink" if metric.endswith("fossil-gcb") \
             else "total anthropogenic CO2 (fossil net of cement carbonation + net land-use change)"
         note = (f"{vintage} global {label}, calendar year ({fname}, sheet '{SHEET}'): {how},"
