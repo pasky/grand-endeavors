@@ -503,8 +503,13 @@ def main():
     case("hysteresis: a v2 correction may re-judge a v1 record, never a v2 one",
          ledger.check_hysteresis("climate", [prev, corr2], evs2) == []
          and has(ledger.check_hysteresis("climate", [dict(prev, rubric="v2"), corr2], evs2), "already under rubric v2"))
-    case("hysteresis: no rubric downgrade (v2 -> v1 would re-open a v2 correction)",
-         has(ledger.check_hysteresis("climate", [corr2, dict(prev, id="d", made_at="2026-09-29")], evs2), "older than"))
+    down = dict({k: v for k, v in corr2.items() if k != "rubric_correction"}, id="d", rubric="v1", made_at="2026-09-29")
+    case("hysteresis: an older-rubric record after a newer one (a parallel branch) is a judgment like any other, "
+         "but it corrects nothing, and it does not re-open a correction (once per target per version)",
+         ledger.check_hysteresis("climate", [prev, corr2, down], evs2) == []
+         and has(ledger.check_hysteresis("climate", [prev, corr2, dict(down, rubric_correction="v1")], evs2), "older than")
+         and has(ledger.check_hysteresis("climate", [prev, corr2, down, dict(corr2, id="e", made_at="2026-09-30")], evs2),
+                 "already applied"))
     aud = dict(flip, audit_correction="2026-10-14-r1")
     case("hysteresis: an audit correction may re-judge once per target per audit",
          ledger.check_hysteresis("climate", [prev, aud], evs2) == []
