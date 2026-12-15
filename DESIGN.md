@@ -283,10 +283,18 @@ Only rockets `cost-to-leo-best` 2025 stays `legacy` (TODO.md: a sourcing decisio
    assessments changed 4 of 21 colours): when milestones or challenges are
    assessed, a fresh agent in another mode
    (`ASSESS_REVIEW_MODE`, default `deep`) audits the staged records + notes
-   against a checklist and a fixed severity bar, without editing them. MAJOR
-   findings get one fix attempt by the assessor (a failed fix restores the
-   draft) and one re-review; the rounds are committed as
-   `notes/<section>/<run id>.review.md`. Each round ends with a
+   against a checklist and a fixed severity bar, without editing them. While
+   MAJOR findings remain, the assessor fixes them and the reviewer checks again,
+   up to `REVIEW_FIX_ROUNDS` times (default 3; one until 2026-12-15, when a newer
+   reviewer left 5-20 MAJOR per section after one fix); a failed fix restores the
+   draft and ends the loop. The rounds are committed as
+   `notes/<section>/<run id>.review.md`, each headed by its reviewer's model (and
+   the fixing assessor's); the notes and reader files name theirs and the commit
+   message lists them all, so a model switch shows in the data (2026-12-15: a
+   reviewer upgrade alone took the MAJOR counts from 0-4 to 11-30 per run).
+   `REVIEW_EXISTING=1` reviews the committed current records instead of
+   assessing (same loop; the result is appended as new records with the same
+   made_at): for findings an earlier run left, or a newer review model. Each round ends with a
    "MAJOR <target>: <n>" line per milestone or challenge target and "MAJOR: <n>" (their
    total); the file ends with the findings left, in the same format (the last
    accepted round's counts). `ledger.py check` warns per current milestone or challenge

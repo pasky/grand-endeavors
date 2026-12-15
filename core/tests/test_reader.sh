@@ -7,7 +7,8 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 ASSESS="$REPO/gather/assess.sh"
 FAILS=0
 w=$(mktemp -d)
-sed -n '/^# --- reader pass/,/^# --- end reader pass ---/p' "$ASSESS" > "$w/block.sh"
+{ sed -n '/^# --- model helpers/,/^# --- end model helpers ---/p' "$ASSESS"
+  sed -n '/^# --- reader pass/,/^# --- end reader pass ---/p' "$ASSESS"; } > "$w/block.sh"
 R0='{"id": "k", "status": "green", "label": "Ahead: 1.8 h, doubling every 2.9 mo", "rationale": "No new measurements. It rose 42-fold.", "basis": {"p": 2034, "m": 5.67}}'
 R1='{"id": "k", "status": "green", "label": "Ahead: 1.8 h, doubling every 2.9 mo", "rationale": "It rose 42-fold by 2034.", "basis": {"p": 2034, "m": 5.67}}'
 RS='{"id": "k", "status": "red", "label": "Ahead: 1.8 h, doubling every 2.9 mo", "rationale": "It rose.", "basis": {"p": 2034, "m": 5.67}}'

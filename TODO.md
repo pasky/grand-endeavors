@@ -52,11 +52,10 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       aborted run continues with `RESUME=<run id>` (gather.sh). Run parallel gathers from one
       mechanism worktree per section. Possibly also move stray untracked files into scratch
       instead of aborting.
-- [ ] 🤖 **The assess review cannot be re-run alone**: when the review stage fails (2026-10-18,
-      rockets: the deep-mode reviewer died with "terminated"), the records are committed
-      unreviewed. The only remedy is a full `FORCE=1 ONLY=...` re-assessment, which doubles
-      the cost. Fix: retry a failed review once automatically, or an assess.sh mode that
-      reviews the latest committed records and notes.
+- [ ] 🤖 **A failed review is not retried automatically** (2026-10-18, rockets: the deep-mode
+      reviewer died with "terminated"; the records were committed unreviewed). The remedy is now
+      `REVIEW_EXISTING=1 gather/assess.sh <section>` on the committed records; an automatic retry
+      of a failed round would save the manual step.
 - [ ] Scheduling of the LLM stages: `gather/gather.sh <section>`, then
       `views/bulletin.sh` + `views/roundup.sh` after each cutoff (weekly cutoff =
       Sunday + 2 days); needs the scheduling-budget decision above. The
