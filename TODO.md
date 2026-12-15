@@ -64,30 +64,35 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
 
 ## Operations
 
-- [ ] 🤖 **A gather run that aborts mid-intake cannot resume** (2026-10-18 top-up: two intake
-      agents left helper scripts in the data root, the write-scope guard aborted the runs,
-      and the finished items' staged files were orphaned). The prompts now ask for scratch
-      files under `$STAGE/scratch/`, but nothing enforces that. The run was rescued by hand:
-      re-run the remaining items, copy the old staged files into the new staging dir before
-      verify, then record the old items' state. Fix: `RESUME=<staging dir>` in gather.sh that
-      skips the finished items and verifies and merges their files. Possibly also move stray
-      untracked files into scratch instead of aborting.
-- [ ] 🤖 **The assess review cannot be re-run alone**: when the review stage fails (2026-10-18,
-      rockets: the deep-mode reviewer died with "terminated"), the records are committed
-      unreviewed. The only remedy is a full `FORCE=1 ONLY=...` re-assessment, which doubles
-      the cost. Fix: retry a failed review once automatically, or an assess.sh mode that
-      reviews the latest committed records and notes.
+- [ ] 🤖 **Stray files abort gather runs** (2026-10-18 top-up: helper scripts in the data root;
+      2026-12-10 catch-up: a fusion intake agent wrote its scratch and events file under the
+      *mechanism* checkout, and since all eight parallel runs shared that checkout, its guard
+      aborted five of them). The prompts give the scratch dir as an absolute path, and an
+      aborted run continues with `RESUME=<run id>` (gather.sh). Run parallel gathers from one
+      mechanism worktree per section. Possibly also move stray untracked files into scratch
+      instead of aborting.
+- [ ] 🤖 **A failed review is not retried automatically** (2026-10-18, rockets: the deep-mode
+      reviewer died with "terminated"; the records were committed unreviewed). The remedy is now
+      `REVIEW_EXISTING=1 gather/assess.sh <section>` on the committed records; an automatic retry
+      of a failed round would save the manual step.
 - [ ] Scheduling of the LLM stages: `gather/gather.sh <section>`, then
       `views/bulletin.sh` + `views/roundup.sh` after each cutoff (weekly cutoff =
       Sunday + 2 days); needs the scheduling-budget decision above. The
       deterministic collectors already run daily (`gather/collect.sh`, systemd user
-      timer, DESIGN.md §4a), and so do the site refresh and the data push.
+      timer, DESIGN.md §4a), and so do the site refresh and the data push; stale
+      assessments are re-judged weekly (`gather/reassess.sh`, §4a).
 - [ ] A hosted Datasette (`datasette publish`); the dashboard itself is published
       (pasky.or.cz/grand-endeavors/ = `build/`) and linked from the round-ups'
       Quick Reference.
 
 ## Data quality
 
+- [ ] 🤖 **Challenge momentum vs Science's Breakthrough of the Year** (yearly, after its
+      mid-December announcement; first: 2026). Check the winner and runners-up against the
+      open-challenge statuses (gather/RUBRIC.md §7): one we have as 🧱 Stalled/Setback, or that
+      no challenge covers, is worth a look. A single outside data point, not a calibration
+      target. (2025's winner, the rise of renewables, matches net-zero-transition's 🐇; 2024's,
+      lenacapavir for HIV prevention, falls outside every challenge.)
 - [ ] 🤖 103 legacy events are still unverifiable after the sequential retry of
       2026-10-12 (`gather/reverify_legacy.py`; 44 verified + 130 corrected of
       277; logs `ledger/reverify/*-wayback2.jsonl`). Left: climate 14, fusion 16,

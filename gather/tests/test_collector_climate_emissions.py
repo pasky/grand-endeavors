@@ -54,6 +54,8 @@ case("parse: header located; the fixture's years in order",
      [y for y, *_ in budget] == ["1959", "1960", "2019", "2020", "2021", "2022", "2023", "2024"])
 case("parse: GtC values verbatim from the right columns (2024: fossil excl. carbonation, LUC, carbonation)",
      by_year["2024"] == (Decimal("10.5345464062896"), Decimal("1.25150333333333"), Decimal("0.224290502914317")))
+case("final_years: the vintage-year row (GCB 2026's projection) is dropped, earlier years kept",
+     ce.final_years(budget + [("2025", Decimal(1), Decimal(1), Decimal(0))], 2025) == budget)
 case("parse: shared strings resolved (sheet notes state the 3.664 factor)",
      any("3.664" in v for r in ce.read_sheet(data, ce.SHEET).values() for v in r.values()))
 

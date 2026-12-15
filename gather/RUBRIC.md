@@ -1,4 +1,4 @@
-# Status rubric (v6)
+# Status rubric (v7)
 
 Every KPI, milestone and open challenge in framework.yaml carries a **status**: a colour plus a
 one-line label such as "Off track: 421 ppm, +2.4 ppm/yr vs ≤0 needed". This
@@ -38,8 +38,18 @@ names its reference class with counts (§4.1 step 5); clarified 2026-10-16
 papers, are not freely repeatable, so they use the 80 % level (§4.1 step 3).
 Extended 2026-10-19 (owner): open challenges get a status, their momentum
 over the last 12 months (§7); a new kind of target, so the KPI and
-milestone rules are unchanged and it is not a new version. KPI rules are
-unchanged in v2–v6. Any change in meaning is a new rubric version (rule 4).
+milestone rules are unchanged and it is not a new version. v7 (2026-10-29,
+owner, after the first 21 challenge statuses had no red one): Inching needs
+a corroborated advance and Stalled covers a field with only claims,
+refinements, models or plans, since no advance at all never happens in an
+active field; a result counts from when its key finding first became public;
+setbacks are weighed as seriously as advances (§7); clarified 2026-10-29
+after its first run turned 12 of 21 red, mostly as Setback: a setback is a
+reversal (not a benchmark showing the problem unsolved) meeting the same
+evidence bar as an advance, and minor setbacks without a corroborated advance
+are Stalled. v7 changes only §7: a
+`rubric_correction` "v7" is for challenge targets (checked). KPI rules are
+unchanged in v2–v7, milestone rules in v6–v7. Any change in meaning is a new rubric version (rule 4).
 
 ## 1. What the colours mean
 
@@ -494,7 +504,7 @@ exponential *is* evidence, and it must be extrapolated as an exponential.
 - **evidence**: the ids of the events relied on. Only `unknown` may have none.
   \* Cite effective records only (§4.1 step 2), here and in `basis.eta.calc`:
   never one superseded by the made_at date, and no withdrawal tombstone as evidence.
-- \* **rubric** "v6" and a structured **basis**. Its keys are listed in
+- \* **rubric** (the current version, "v7") and a structured **basis**. Its keys are listed in
   DESIGN.md §3 (Assessment); for KPIs it includes the window numbers, so the
   judgment can be checked.
 - \* For a milestone that is neither achieved nor unknown, **basis.eta** is an object
@@ -530,45 +540,68 @@ goes in the label and the rationale.
 
 - **Window** \*: `basis.window` = `{from: made_at minus one year, to: made_at}`.
   An event is in it when its `date` overlaps that span (a YYYY or YYYY-MM date
-  counts if any part of it does, but ends no later than its publication). The
-  date is when the result happened, not when it was gathered: when the claim
-  dates the result earlier than the event's `date` (a 2026 paper on a 2024
-  run), the claim's date counts, and a result that falls before the window is
-  context, not an advance.
-- **Advance**: a demonstrated result in the window that moves the problem
-  itself: a better measured number on it, a first demonstration, a scale-up, a
-  negative result that settles an open question. Announcements, projections,
-  plans, funding and orders are not advances, and neither is a result on a
-  neighbouring problem. They may inform the prospects.
-- **Substantive advance**: a step change rather than a refinement (a new
+  counts if any part of it does, but ends no later than its publication).
+- **When a result counts** (v7): when its key finding first became public.
+  A paper that first reports the measurements of an older experiment counts
+  by its publication; one that formalises or re-analyses a finding already
+  public with its numbers (a 2026 paper on a marathon run and timed in 2024)
+  counts by the first report, so before the window it is context, not an
+  advance. The event's `date` is the default; when the claim dates the
+  finding apart from it, the item's `result_date` (YYYY[-MM[-DD]], never after
+  the event's publication) holds that date, and the window and aging use it \*.
+- **Advance**: a demonstrated result in the window on the problem itself, as
+  the framework words it (description and details): a measurement, an
+  experiment, a deployment, a proof, a trial readout. Not advances:
+  announcements, projections, plans, funding, orders, policy papers without
+  an effect yet, results on a neighbouring problem, and models or
+  simulations, unless the challenge's goal is itself a model or a theory
+  (a causal model of aging). They may inform the prospects.
+- **Corroborated** (v7): the advance rests on more than its proponent's
+  word: peer review, an independent benchmark or measurement, a
+  replication, a regulator's decision, or a third party that saw or measured
+  the result (not press relaying the proponent's announcement). The advance's
+  `what` names it ("peer-reviewed in Nature", "FDA approval").
+- **Substantive advance**: a corroborated advance from a verified
+  (non-legacy) event that is a step change rather than a refinement: a new
   capability or regime, a multi-fold gain on a measured quantity, an
-  independent replication that turns a claim into an established result),
-  from a verified (non-legacy) event, and resting on more than its
-  proponent's word (peer review, an independent benchmark or measurement, a
-  replication, or a third party reporting the result).
-- **Setback**: a result in the window that shows the problem harder or
-  further away: a failed trial, a retraction, a safety finding, a flagship
-  programme cancelled for technical reasons. Look for them among all the
-  section's events in the window, not only those tagged with the challenge.
+  independent replication that turns a claim into an established result.
+- **Setback**: a reversal in the window: something expected to work that
+  failed (a trial, a test, a deployment), a result retracted or shown false,
+  a safety finding that halts work, a flagship programme cancelled or paused
+  for technical reasons. A measurement that the problem is still unsolved (a
+  benchmark most systems fail) is where the problem stands, not a setback.
+  A setback meets the same evidence bar as an advance: a third party reports
+  it, or the party it hurts does (a company halting its own trial). Look for
+  setbacks among all the section's events in the window, not only those
+  tagged with the challenge.
 
 Decide in this order; the first that holds is the status:
 
 | status | verdict | when |
 |---|---|---|
 | unknown | Unassessed | no verified event on the challenge at all \* |
-| red | Setback | the window's setbacks outweigh its advances |
+| red | Setback | material setbacks outweigh the window's corroborated advances |
 | green | Advancing | at least one substantive advance |
-| yellow | Inching | advances, none of them substantive |
-| red | Stalled | neither an advance nor a setback in the window |
+| yellow | Inching | corroborated advances, none of them substantive |
+| red | Stalled | no corroborated advance: only claims, refinements the proponent alone reports, models or plans, or nothing |
 
-- \* Checked against `basis.advances` (`{event, what, substantive}`) and
-  `basis.setbacks` (`{event, what}`): every listed event is in `evidence`
-  and in the window, a substantive advance is a verified event, Setback lists
-  a setback, Advancing a substantive advance, Inching advances and none
-  substantive, Stalled neither. What is left to judgment (and so to the
-  rationale) is whether an advance is substantive and whether the setbacks
-  outweigh the advances: with a substantive advance and the Setback verdict,
-  the rationale says why the setback weighs more.
+Inching is real, checked progress, however modest; Stalled is a field that
+is busy without showing that the problem moved. Setback wins over the other
+verdicts when the window's setbacks undo or block the route its advances are
+on. Minor setbacks (a skipped demonstration, one failed small payload) with no
+corroborated advance are Stalled, not Setback: list them, but the verdict is
+Stalled.
+
+- \* Checked against `basis.advances` (`{event, what, corroborated,
+  substantive, result_date?}`) and `basis.setbacks` (`{event, what,
+  result_date?}`): every listed event
+  is in `evidence` and in the window, a substantive advance is corroborated
+  and a verified event, Setback lists a setback, Advancing a substantive
+  advance, Inching a corroborated advance and none substantive, Stalled no
+  corroborated advance. What is left to judgment (and so to the rationale)
+  is whether an advance is corroborated or substantive, whether a setback is
+  a material reversal, and whether the setbacks outweigh the advances: with a substantive advance and the Setback
+  verdict, the rationale says why the setback weighs more.
 - Stalled still cites evidence: the latest events that show where the problem
   stands, even from before the window.
 - **Never count events.** How many events the ledger holds reflects the news

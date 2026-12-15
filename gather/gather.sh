@@ -35,6 +35,12 @@
 #         SKIP_ASSESS=1      stop after merge (a later assess.sh run judges the new
 #                            evidence: stale triggers are stateless)
 #         EDITORIAL=0        skip the editorial pass (step 7)
+#         RESUME=<run id>    continue an aborted run (e.g. a write-scope guard abort mid-intake)
+#                            in its staging dir ledger/staging/<section>-<run id>: items whose
+#                            events file is there and lints clean are not gathered again, and
+#                            verify/merge/state cover them. Pass the same UNTIL/SINCE/ITEMS/FOCUS.
+#                            Assumes those files are complete (true after a guard abort: it
+#                            runs after the agent finished; not after a killed agent)
 #         ALLOW_DIRTY=1      skip the clean-worktree preflight
 # =============================================================================
 SECTION="${1:?usage: gather.sh <section>}"
@@ -54,9 +60,10 @@ item_since() {  # window start for one watch item
 	else date -u -d "$UNTIL - 7 days" +%Y-%m-%d; fi
 }
 
-RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
+RUN_ID="${RESUME:-$(date -u +%Y%m%dT%H%M%SZ)}"
 RUN_NAME="gather-$SECTION-$RUN_ID"
 STAGE="ledger/staging/$SECTION-$RUN_ID"
+if [ -n "${RESUME:-}" ] && [ ! -d "$STAGE" ]; then echo "ERROR: RESUME: no staging dir $STAGE" >&2; exit 1; fi
 SESS_DIR="ledger/.sessions"
 REGISTRY="metrics/$SECTION.csv"
 LEDGER_PATHS="ledger/events/$SECTION.jsonl ledger/observations/$SECTION.csv ledger/assessments/$SECTION.jsonl ledger/rejected/$SECTION.jsonl ledger/state/$SECTION.json $REGISTRY"
@@ -65,7 +72,9 @@ APPEND_ONLY="$REGISTRY"        # guard: registry rows accepted before this run c
 mkdir -p "$STAGE"
 APPEND_ONLY_BASE="$STAGE/append-only-base"   # run-start baseline (verifier may drop intake additions)
 mkdir -p "$APPEND_ONLY_BASE"
-[ -f "$REGISTRY" ] && cp "$REGISTRY" "$APPEND_ONLY_BASE/$(echo "$REGISTRY" | tr / _)"
+# (a resumed run keeps the original run-start baseline)
+[ -f "$REGISTRY" ] && [ ! -f "$APPEND_ONLY_BASE/$(echo "$REGISTRY" | tr / _)" ] \
+	&& cp "$REGISTRY" "$APPEND_ONLY_BASE/$(echo "$REGISTRY" | tr / _)"
 echo ">>> [$RUN_NAME] until $UNTIL, staging $STAGE"
 RUN_START="$(git rev-parse HEAD)"
 
@@ -96,9 +105,16 @@ while IFS='|' read -r topic name desc <&3; do
 	fi
 	DONE_ITEMS="$DONE_ITEMS $topic"
 	ev="$STAGE/$slug.events.jsonl"; ob="$STAGE/$slug.obs.csv"
+	if [ -n "${RESUME:-}" ] && [ -f "$ev" ]; then
+		lint_obs=""; [ -f "$ob" ] && lint_obs="--obs $ob"
+		if uv run $ROOT/core/ledger.py lint "$SECTION" --events "$ev" $lint_obs >/dev/null; then
+			echo ">>> [$RUN_NAME] intake-$slug: staged by the aborted run, kept (RESUME)"; continue
+		fi
+		echo ">>> [$RUN_NAME] intake-$slug: the aborted run's files do not lint; gathering it again (RESUME)"
+	fi
 	SRC_TEXT="$(uv run $ROOT/gather/sources.py list "$SECTION" "$topic")"   # (assignment: aborts on error)
 	PRE="$(awk -F'|' -v t="$topic" '$1==t{print $2}' "$STAGE/precursors.txt")"
-	pi_run "intake-$slug" "$(cat <<EOF
+	INTAKE_PROMPT="$(cat <<EOF
 You are a news-intake researcher for "Grand Endeavors", a live tracker of
 humanity's progress. Section "$SECTION", watch item "$topic" ($name):
   $desc
@@ -139,7 +155,8 @@ ${GAPS_TEXT:-(none)}
 $( [ -n "${FOCUS:-}" ] && printf '\nFOCUS OF THIS RUN (prioritize it, still within the window and this watch item):\n%s\n' "$FOCUS" )
 
 OUTPUT (write only these files; any helper scripts or downloaded pages go under
-$STAGE/scratch/, since a file anywhere else in the repo aborts the run):
+$D/$STAGE/scratch/ (this absolute path), since a file anywhere else, in this repo or in
+$ROOT, aborts the run):
 1. $ev: one JSON object per line (write via a small python script with
    json.dumps; create the file even if empty). Fields exactly: id
    ("YYYY-MM-DD-slug", date prefix = event date), date, published (YYYY-MM-DD),
@@ -166,6 +183,19 @@ important you saw that was published OUTSIDE the window. Never run git add/commi
 pipeline commits; a commit by you aborts the run).
 EOF
 )"
+	# a provider-side block/refusal (lib.sh PI_BLOCKED; 2026-12-10: health's in-vivo-rejuvenation intake
+	# refused twice in a row) is retried once in GATHER_FALLBACK_MODE (default deep); other failures abort
+	rm -f "$ev" "$ob"   # (RESUME re-gathers an item whose files did not lint)
+	PI_SOFT_FAIL=1; pi_run "intake-$slug" "$INTAKE_PROMPT"; PI_SOFT_FAIL=
+	if [ "$PI_RC" != 0 ] && [ -n "$PI_BLOCKED" ]; then
+		FB="${GATHER_FALLBACK_MODE:-deep}"
+		echo "WARN: intake $topic blocked by the provider; retrying in mode $FB" >&2
+		rm -f "$ev" "$ob"
+		PI_MODEL="$(pi_mode_model "$FB")"; PI_SOFT_FAIL=1
+		pi_run "intake-$slug-$FB" "$INTAKE_PROMPT"
+		PI_SOFT_FAIL=; PI_MODEL=""
+	fi
+	[ "$PI_RC" = 0 ] || { echo "ERROR: stage 'intake-$slug' failed (pi exit $PI_RC$( [ -n "$PI_BLOCKED" ] && echo ', provider block'))" >&2; exit "$PI_RC"; }
 	[ -f "$ev" ] || : > "$ev"
 	lint_obs=""; [ -f "$ob" ] && lint_obs="--obs $ob"   # (lint validates as if merged)
 	uv run $ROOT/core/ledger.py lint "$SECTION" --events "$ev" $lint_obs \
@@ -205,8 +235,8 @@ the source's words; correct the case, or remove the field (the event can stay) i
 For registry changes: the definition must be precise and must not duplicate or
 rename an existing metric. Existing rows must be unchanged. Revert invalid
 additions and reject the rows that use them.
-Helper scripts or downloaded pages go under $STAGE/scratch/ (a file anywhere else in
-the repo aborts the run).
+Helper scripts or downloaded pages go under $D/$STAGE/scratch/ (this absolute path; a file
+anywhere else, in this repo or in $ROOT, aborts the run).
 Validate until 0 errors (no "unverified" may remain):
     uv run $ROOT/core/ledger.py lint $SECTION --final --events $staged_ev $( [ -n "$staged_ob" ] && echo "--obs $staged_ob" )
 Report counts: verified / corrected / rejected (with reasons). Never run git add/commit
