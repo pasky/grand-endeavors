@@ -7,10 +7,9 @@ After=network-online.target
 
 [Service]
 Type=oneshot
-# uv is a pyenv shim; the assess agents run ~/bin/pi, a node script (nvm: update the node
-# version here when it changes); git pushes via gh auth
-Environment=PATH=%h/bin:%h/.nvm/versions/node/v22.22.3/bin:%h/.pyenv/shims:/usr/local/bin:/usr/bin:/bin
-ExecStart=/bin/sh %h/projects/hai/grand-endeavors/gather/reassess.sh
+# ~/.bashrc gives the assess agents their API keys, pi and nvm's node (and uv's pyenv shims);
+# git pushes via gh auth
+ExecStart=/bin/bash -c '. "$$HOME/.bashrc"; exec /bin/sh "$$HOME/projects/hai/grand-endeavors/gather/reassess.sh"'
 # may wait up to LOCK_WAIT (3 h) for a running pipeline, then ~15 min of agents per stale section
 TimeoutStartSec=8h
 Nice=10

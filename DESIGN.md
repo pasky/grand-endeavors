@@ -386,8 +386,7 @@ section with a target `ledger.py stale` lists as of today it runs
 `assess.sh` (current rubric, review and reader passes: about 15 minutes of
 agent time per section), then the editorial pass if any section was assessed,
 the site refresh and the data push. `DRY_RUN=1` only lists the stale targets.
-The service puts `~/bin` (pi) and nvm's node on PATH; a new node version needs
-the unit updated. It does not apply rubric corrections: after a new rubric
+The service sources `~/.bashrc` for the agents' API keys, `pi` and nvm's node. It does not apply rubric corrections: after a new rubric
 version, run `CORRECTION=1 FORCE=1 ONLY=<targets> gather/assess.sh <section>`.
 
 ## 4b. Editorial pass (`gather/editorial.sh`; the last step of every gather run)
