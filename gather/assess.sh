@@ -22,7 +22,10 @@
 #                            records (all, or ONLY=...; they must share one made_at, which becomes
 #                            UNTIL) with their notes, fix rounds as usual, and append the result as
 #                            new records (same made_at; by = this run). For findings left by an
-#                            earlier review, or a newer review model
+#                            earlier review, or a newer review model. It is an audit (RUBRIC.md rule 8):
+#                            ledger/audits/review-<section>-<run>/, and the records of targets with
+#                            MAJOR findings set audit_correction (may re-judge a status). Refuses
+#                            targets with newer evidence (re-assess those), AUDIT= and a failed review
 #         READER=0           skip the reader pass (labels and rationales read as a reader; default on)
 #         ASSESS_READER_MODE the reader reviewer's pi mode (default best; oracle when best is the
 #                            assessor's own model)
@@ -239,16 +242,19 @@ FALLBACK_MODE="${ASSESS_FALLBACK_MODE:-deep}"
 NOTE=""
 if [ "${REVIEW_EXISTING:-}" = 1 ]; then
 	# stage copies of the committed records (new ids, by = this run, audit_correction = this review;
-	# the once-per-target markers of the originals dropped) and their committed working
+	# the one-shot markers of the originals dropped) and their committed working
 	BY="assess:$RUN_ID"; PI_MODEL=""; NOTE=" (review of the committed records)"
 	# records with evidence the reviewed ones never saw need a real re-assessment, not a review
-	stale_rx="$(uv run $ROOT/core/ledger.py stale "$SECTION" --until "$UNTIL" | cut -d'|' -f1 | while read -r t; do
+	stale_now="$(uv run $ROOT/core/ledger.py stale "$SECTION" --until "$(date -u +%Y-%m-%d)")"
+	stale_rx="$(printf '%s\n' "$stale_now" | cut -d'|' -f1 | while read -r t; do
 		case " $ONLY " in *" $t "*) echo "$t" ;; esac; done)"
 	[ -z "$stale_rx" ] || { echo "ERROR: REVIEW_EXISTING: these targets have evidence newer than their records; re-assess them instead: $(echo $stale_rx)" >&2; exit 1; }
 	# the review is an audit of the committed records (RUBRIC.md rule 8): its fixes may re-judge them,
 	# status included, without new evidence; the audit directory points at the review file
 	AUDIT="review-$SECTION-$RUN_ID"; RX_AUDIT_DIR="ledger/audits/$AUDIT"
 	mkdir -p "$RX_AUDIT_DIR"
+	# an abort anywhere before the commit must not leave it untracked (require_clean would stop every later run)
+	trap '[ -n "${RX_DONE:-}" ] || rm -rf "$RX_AUDIT_DIR"' EXIT
 	printf '# Review of the committed %s records as of %s (REVIEW_EXISTING, run %s)\n\nThe findings, fix rounds and the models behind them: %s/%s/%s.review.md. The corrected records set "audit_correction": "%s".\n' \
 		"$SECTION" "$UNTIL" "$RUN_ID" "$NOTES_DIR" "$SECTION" "$RUN_ID" "$AUDIT" > "$RX_AUDIT_DIR/README.md"
 	runs="$(cd "$ROOT/core" && uv run python - "$SECTION" "$UNTIL" "$BY" "$D/$AS" "$TARGETS" "$AUDIT" <<'PY'
@@ -260,7 +266,7 @@ runs = []
 with open(out, "w") as f:
     for t, aid in ids.items():
         a = {k: v for k, v in cur[t].items()
-             if k not in ("_line", "audit_correction", "rubric_correction")}  # (the digest stays: same evidence)
+             if k not in ("_line", "audit_correction", "rubric_correction", "definition_change")}  # (the digest stays: same evidence)
         r = ledger.assess_run(a)
         if r and r not in runs:
             runs.append(r)
@@ -413,7 +419,8 @@ fix_intro() {  # what the assessor is asked to revise
 milestones, $STAGE/eta-notes.md their committed working: revise those, do not start over. Keep each
 record's basis.change_note account of the move from the previous assessment (for these copies, \"prev\" above
 is the record BEFORE the reviewed one) and add what this review fix changed. They set audit_correction
-\"$AUDIT\" (RUBRIC.md rule 8): a finding may change a status without new evidence."
+\"$AUDIT\" (RUBRIC.md rule 8): a finding may change a status without new evidence. Keep their
+audit_correction and evidence_digest fields as they are."
 	else
 		echo "You already staged $AS (and, for milestones, $STAGE/eta-notes.md) in this run (your draft: do not
 start over)."
@@ -475,8 +482,36 @@ $STAGE/eta-notes.md (create it if this run has none; add to it in later rounds).
 }
 # --- end review stage ---
 case "$TARGETS" in *milestone:*|*challenge:*) if [ "${REVIEW:-1}" != 0 ]; then review_stage; fi ;; esac
-if [ "${REVIEW_EXISTING:-}" = 1 ] && [ ! -s "$STAGE/review.md" ]; then  # nothing reviewed: never commit mere copies
-	rm -rf "$RX_AUDIT_DIR"; echo "ERROR: REVIEW_EXISTING: the review failed or was skipped; nothing committed" >&2; exit 1
+if [ "${REVIEW_EXISTING:-}" = 1 ]; then
+	# nothing reviewed, or a fix no reviewer checked: never commit (the trap removes the audit directory)
+	[ -s "$STAGE/review.md" ] || { echo "ERROR: REVIEW_EXISTING: the review failed or was skipped; nothing committed" >&2; exit 1; }
+	case "$NOTE" in *"re-review failed"*) echo "ERROR: REVIEW_EXISTING: the last fix is unverified (re-review failed); nothing committed" >&2; exit 1 ;; esac
+	# audit_correction (the licence to re-judge without new evidence) only on targets with MAJOR findings
+	# in an accepted round (all of them when a round's per-target lines were unusable); elsewhere it goes,
+	# so the hysteresis check catches a status flip no finding asked for
+	flagged=""
+	for f in "$STAGE"/review-[0-9]*.md; do
+		[ -s "$f" ] || continue
+		tot="$(tail -n 1 "$f" | sed -n 's/^MAJOR: 0*\([0-9][0-9]*\)$/\1/p')"
+		[ "${tot:-0}" -gt 0 ] || continue
+		pt="$(per_target "$f")"
+		if [ -z "$pt" ] || [ "$(printf '%s\n' "$pt" | cut -d' ' -f1)" != "$REVIEW_TARGETS" ]; then flagged="$flagged $REVIEW_TARGETS"
+		else flagged="$flagged $(printf '%s\n' "$pt" | awk '$2 > 0 {print $1}' | tr '\n' ' ')"; fi
+	done
+	uv run python - "$AS" "$AUDIT" $flagged <<'PY'
+import json, sys
+path, audit, flagged = sys.argv[1], sys.argv[2], set(sys.argv[3:])
+recs = [json.loads(l) for l in open(path) if l.strip()]
+for r in recs:
+    r.pop("audit_correction", None)
+    if r["target"] in flagged:
+        r["audit_correction"] = audit
+open(path, "w").write("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs))
+PY
+	if [ -n "$(echo $flagged)" ]; then
+		printf '# Review of the committed %s records as of %s (REVIEW_EXISTING, run %s)\n\nThe findings, fix rounds and the models behind them: %s/%s/%s.review.md. The records of targets with MAJOR findings (%s) set "audit_correction": "%s".\n' \
+			"$SECTION" "$UNTIL" "$RUN_ID" "$NOTES_DIR" "$SECTION" "$RUN_ID" "$(printf '%s\n' $flagged | sort -u | paste -sd' ' -)" "$AUDIT" > "$RX_AUDIT_DIR/README.md"
+	else rm -rf "$RX_AUDIT_DIR"; RX_AUDIT_DIR=""; fi   # a clean review corrects nothing: no audit
 fi
 
 # READER PASS: the label and rationale are the dashboard's answer to "where are we, and why?"; a
@@ -597,19 +632,23 @@ uv run $ROOT/core/ledger.py merge "$SECTION" --assessments "$AS"
 # provenance: the model behind each committed file (a model switch shows in the data); the review
 # file names its reviewer per round (review_stage)
 if [ -s "$STAGE/eta-notes.md" ]; then mkdir -p "$NOTES_DIR/$SECTION"
-	if [ "${REVIEW_EXISTING:-}" = 1 ]; then head="Review fixes by the assessor: $ASSESSOR_MODEL (run $RUN_ID); the working below is copied from the reviewed run(s), whose notes name their own models."
+	if [ "${REVIEW_EXISTING:-}" = 1 ]; then
+		if ls "$STAGE"/fix-*.by >/dev/null 2>&1; then head="Review fixes by the assessor: $ASSESSOR_MODEL (run $RUN_ID)"; else head="Reviewed without fixes (run $RUN_ID)"; fi
+		head="$head; the working below is copied from the reviewed run(s), whose notes name their own models."
 	else head="Assessor: $ASSESSOR_MODEL (run $RUN_ID)"; fi
 	{ printf '%s\n\n' "$head"; cat "$STAGE/eta-notes.md"; } > "$NOTES"; fi
 if [ -s "$STAGE/review.md" ]; then mkdir -p "$NOTES_DIR/$SECTION"; cp "$STAGE/review.md" "$REVIEW_FILE"; fi
 if [ -s "$STAGE/reader.md" ]; then mkdir -p "$NOTES_DIR/$SECTION"
 	{ printf 'Reader: %s%s\n\n' "${READER_BY:-?}" "$( [ -n "${READER_FIXED:-}" ] && echo "; its rewording by the assessor: $ASSESSOR_MODEL")"; cat "$STAGE/reader.md"; } > "$READER_FILE"; fi
 # (if-statements, not "$(test && echo)": an assignment takes its last substitution's status, fatal under set -e)
-if [ "${REVIEW_EXISTING:-}" = 1 ]; then MODELS="fixes $ASSESSOR_MODEL"; else MODELS="assessor $ASSESSOR_MODEL"; fi
+if [ "${REVIEW_EXISTING:-}" != 1 ]; then MODELS="assessor $ASSESSOR_MODEL"
+elif ls "$STAGE"/fix-*.by >/dev/null 2>&1; then MODELS="fixes $ASSESSOR_MODEL"; else MODELS="no fixes"; fi
 reviewers="$(for f in "$STAGE"/review-[0-9]*.md; do [ -s "$f" ] && [ -s "${f%.md}.by" ] && sed 's/ (pi mode.*//' "${f%.md}.by"; done | sort -u | paste -sd/ -)"
 if [ -n "$reviewers" ]; then MODELS="$MODELS; reviewer $reviewers"; fi
 if [ -n "${READER_BY:-}" ]; then MODELS="$MODELS; reader ${READER_BY% (pi mode*}"; fi
 uv run $ROOT/core/ledger.py check "$SECTION"
 commit "assess $SECTION as of $UNTIL$( [ "${CORRECTION:-}" = 1 ] && echo " (rubric $RUBRIC correction)"): $(echo "$TARGETS" | cut -d'|' -f1 | tr '\n' ' ')$NOTE$( [ -n "${AUDIT:-}" ] && echo " (audit: $AUDIT)") (models: $MODELS)" \
 	"ledger/assessments/$SECTION.jsonl" "$NOTES" "$REVIEW_FILE" "$READER_FILE" ${RX_AUDIT_DIR:+"$RX_AUDIT_DIR"}
+RX_DONE=1
 warn_drivers
 echo ">>> done: assess $SECTION as of $UNTIL"

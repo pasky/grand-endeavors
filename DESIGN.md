@@ -294,15 +294,20 @@ Only rockets `cost-to-leo-best` 2025 stays `legacy` (TODO.md: a sourcing decisio
    reviewer upgrade alone took the MAJOR counts from 0-4 to 11-30 per run).
    `REVIEW_EXISTING=1` reviews the committed current records instead of
    assessing (same loop; the result is appended as new records with the same
-   made_at): for findings an earlier run left, or a newer review model. Each round ends with a
+   made_at): for findings an earlier run left, or a newer review model. It is an
+   audit (RUBRIC.md rule 8, `ledger/audits/review-<section>-<run id>/` pointing at
+   the review file): the records of targets with MAJOR findings set
+   `audit_correction`, so a fix may change a status without new evidence. It
+   refuses targets with newer evidence (those need a real re-assessment), and
+   commits nothing when the review fails or the last fix is unverified. Each round ends with a
    "MAJOR <target>: <n>" line per milestone or challenge target and "MAJOR: <n>" (their
    total); the file ends with the findings left, in the same format (the last
    accepted round's counts). `ledger.py check` warns per current milestone or challenge
    with MAJOR findings left (files without per-target lines, and rounds whose
    per-target lines do not list exactly the targets or do not add up to the
    total, charge the total to every milestone of the run).
-   A failed review is noted in the commit message, never fatal. `REVIEW=0`
-   skips it.
+   A failed review is noted in the commit message, never fatal (except under
+   `REVIEW_EXISTING`). `REVIEW=0` skips it.
    **Reader pass** (since 2026-10-18): every run, a reviewer on another model
    than the assessor (`ASSESS_READER_MODE`, default `best`; `oracle` when `best`
    is the assessor's own model) reads only the staged labels and
