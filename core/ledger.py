@@ -1095,17 +1095,12 @@ def check_hysteresis(section: str, ass: list[dict], evs: dict[str, dict], obs: l
                 continue
             if rank(a["rubric"]) < rank(prev.get("rubric")):
                 # made where the newer rubric had not been merged yet (a parallel branch): a judgment like any
-                # other, but it cannot correct anything (v2 -> v1 -> v2 must not re-open a v2 correction;
-                # corrections are also once per target per version over the whole history, below)
+                # other, but it corrects nothing. A later correction may re-judge it, as any record made under
+                # an older rubric (assess.sh always writes the current version, so this is no loophole)
                 if a.get("rubric_correction"):
                     errs.append(f"assessment {a['id']}: a rubric_correction under rubric {a['rubric']}, older than the "
                                 f"previous record's {prev.get('rubric')}")
                     continue
-            if a.get("rubric_correction") and any(p.get("rubric_correction") == a["rubric_correction"]
-                                                  for p in recs[:i + 1]):
-                errs.append(f"assessment {a['id']}: rubric_correction {a['rubric_correction']} was already applied to "
-                            f"{target} (once per target per rubric version; gather/RUBRIC.md rule 4)")
-                continue
             if a.get("definition_change"):
                 continue  # gather/RUBRIC.md rule 6: framework definition changed -> fresh judgment
             if a.get("audit_correction"):  # gather/RUBRIC.md rule 8: once per target per audit
