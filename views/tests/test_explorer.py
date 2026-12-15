@@ -369,8 +369,8 @@ def main():
         case("front page caps each topic's other events, linking the rest in the event log",
              more and all(f' id="{h}"' in log for h, _ in more) and capped.count("Updated data &lt;script&gt;") < page.count("Updated data &lt;script&gt;")
              and "cited as evidence" in capped)
-        case("dashboard legacy/verified badges", '<span class="badge b-legacy">legacy</span></div>'
-             '<div>An agency' in page and '<span class="badge b-verified">verified</span>' in page)
+        case("dashboard badges: legacy shown, the normal checked state (verified) not",
+             '<span class="badge b-legacy">legacy</span></div><div>An agency' in page and 'badge b-verified' not in page)
         case("dashboard escapes attributes", "<b onclick" not in page and '" onmouseover="' not in page
              and "&quot;&gt;&lt;b onclick" in page)
         case("dashboard sparkline", "<svg" in page and "<polyline" in page)
@@ -393,8 +393,8 @@ def main():
         case("dashboard lifecycle link", 'href="events-climate.html#ev-climate-2026-03-01-first-peak-claim"' in page)
         case("dashboard as-of excludes late event", "late announcement" not in page)
         case("dashboard hides superseded event, shows the correction",
-             page.count("cover 90%") == page.count('<s class="mute">2026-05-01: A tracker found net-zero pledges cover 90%') and "cover 88%" in page and "1 superseded not shown" in page
-             and "4 events (3 verified, 1 legacy" in page)
+             page.count("cover 90%") == page.count('<s class="mute">2026-05-01: A tracker found net-zero pledges cover 90%') and "cover 88%" in page and "Not shown: 1 earlier event since corrected or replaced." in page
+             and re.search(r"4 events \(1 from the 2025 pilot report, not yet checked\) and \d+ data points", page))
         case("dashboard: supersedes line + relates link redirected to the successor",
              'corrects (or adds sources to) an earlier record: <s class="mute">2026-05-01: A tracker found net-zero '
              'pledges cover 90%' in page
@@ -410,7 +410,7 @@ def main():
         fsec, _ = ledger.fw_section("climate")
         sec = explore.section_html(db, db.execute("SELECT * FROM sections WHERE section='climate'").fetchone(), fsec, 1)
         case("events under their topics, beyond + latest folded",
-             "Beyond the framework: 1 event(s)" in sec and "Latest news: the 1 most recently published of 5 events" in sec
+             "Beyond the framework: 1 event</summary>" in sec and "Latest news: the 1 most recently published of 5 events" in sec
              and re.search(r"Previously <span class=\"dot s-green\"[^>]*></span>green \(assessed 2026-07-02\)", sec) and "under no current topic" not in sec)
         other = dict(fsec, milestones=[m for m in fsec["milestones"] if m["slug"] != "the-balance"])
         sec = explore.section_html(db, db.execute("SELECT * FROM sections WHERE section='climate'").fetchone(), other, 1)
@@ -592,18 +592,18 @@ def main():
         stream = page[page.index('<aside class="stream">'):page.index("</aside>")]
         hrefs = re.findall(r'href="([^"]+)"', stream)
         log = "events-climate.html#"
-        case("stream: events newest-known first, status changes first within their day",
-             hrefs == [log + "ev-climate-2026-05-01-pledge-coverage-corrected", "#t-climate-milestone-the-bend",
+        case("stream: events newest-known first; first assessments (no previous status) left out",
+             hrefs == [log + "ev-climate-2026-05-01-pledge-coverage-corrected",
                        log + "ev-climate-2026-07-01-peak-update", log + "ev-climate-2026-06-01-pledge-followup",
-                       "#t-climate-milestone-the-balance", log + "ev-climate-2026-03-01-first-peak-claim"])
+                       log + "ev-climate-2026-03-01-first-peak-claim"])
         logpage = explore.pages(D("2026-09-28"))["events-climate.html"]
         case("event log: lifecycle lines show the linked claim; own one-column layout",
              "\u21b3 updates <a href=\"events-climate.html#ev-climate-2026-03-01-first-peak-claim\"" in logpage
              and "An agency projected" in logpage and '<body class="log">' in logpage)
-        case("stream: event links land in the event log, status changes on the page; superseded/late left out",
+        case("stream: event links land in the event log; superseded/late left out",
              all(f' id="{h.split("#")[1]}"' in (logpage if h.startswith("events-") else page) for h in hrefs)
              and "cover 90%" not in stream
-             and "late announcement" not in stream and "first assessed" in stream)
+             and "late announcement" not in stream)
         db.execute("INSERT INTO assessments (section, target, status, label, made_at, line) VALUES "
                    "('climate', 'milestone:the-balance', 'yellow', 'x', '2026-09-01', 10), "
                    "('climate', 'milestone:the-balance', 'red', 'y', '2026-09-01', 11), "
@@ -619,8 +619,8 @@ def main():
              "no events yet" in only_kb and "climate" not in only_kb)
         db.execute("DELETE FROM events")
         no_ev = explore.stream_html(db, D("2026-10-10"), {"climate": ("climate", "C")}, set())
-        case("stream: status changes shown without any events, all-history footer",
-             no_ev.count("· status change</span>") == 4 and "All 0 events and all status changes" in no_ev
+        case("stream: status changes (real ones: the 2 of the 4 with a previous status) shown without any events, all-history footer",
+             no_ev.count("· status change</span>") == 2 and "All 0 events and all status changes" in no_ev
              and 'href="#climate"' in no_ev)
         case("values in readable units: minutes (or hours) from 2 hours on as hours, shorter hours as minutes",
              explore.human_value("1044.78", "min") == ("17.4", "hours")
@@ -690,9 +690,9 @@ def main():
         claim = lambda e: explore.esc(e["claim"])
         case("cap 1: the newest event shown, the rest counted and linked",
              claim(tevs[0]) in one and claim(tevs[1]) not in one
-             and f'#{explore.topic_anchor(topic)}">+{len(tevs) - 1} older event(s)' in one)
+             and f'#{explore.topic_anchor(topic)}">+{explore.events_n(len(tevs) - 1, "older ")}' in one)
         case("cap does not apply to cited evidence",
-             all(claim(e) in allcited for e in tevs) and "older event(s)" not in allcited)
+             all(claim(e) in allcited for e in tevs) and "older event" not in allcited)
         oldfirst = explore.evidence_and_events(
             db, "climate", topic, {"assessment_id": "x", "evidence": json.dumps([e["id"] for e in tevs][::-1])},
             {}, {}, set())

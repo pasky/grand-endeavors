@@ -1,0 +1,5 @@
+- Never rewrite ./data history (rebase, reset --hard, --amend), even unpushed: fix with a new commit.
+- Don't rebase mechanism branches either: data records cite mechanism commit hashes (assessments' `definition_change`), so reconcile with `git merge main` (the finish script does).
+- Show site changes via the worktree preview URL (views/EXPLORER.md "Previews"), never file://.
+- Reader-facing prose (framework.yaml intros, KPI explainers `kpi_about`, dashboard text): before committing a change, get an editorial review in `nice` mode, asking what each sentence tells the reader, with a guardrail against both padding and over-trimming. Fact/code reviews do not catch bookkeeping prose.
+- Before changing the site's UI or reader-facing text, read views/STYLE.md (UI smells we removed and must not reintroduce; what was deliberately kept).
