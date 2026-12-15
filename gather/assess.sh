@@ -32,7 +32,7 @@
 #         ALLOW_DIRTY=1      skip the clean-worktree preflight
 # =============================================================================
 SECTION="${1:?usage: assess.sh <section>}"
-RUBRIC=v6  # current gather/RUBRIC.md version (= ledger.RUBRIC; checked by core/tests/test_paths.py)
+RUBRIC=v7  # current gather/RUBRIC.md version (= ledger.RUBRIC; checked by core/tests/test_paths.py)
 . "$(dirname "$0")/../core/lib.sh"
 require_section "$SECTION"
 require_clean
@@ -199,9 +199,10 @@ A milestone with an "assumes:" entry in framework.yaml is judged as if that assu
 (RUBRIC.md §4.2): the gate never blocks it, basis.eta.assumes repeats it, the label says
 "ETA ~YYYY*" (or "P(by 2100) NN%*" without a median), and basis.blockers reports the gate's real state.
 Open challenges (targets challenge:<slug>): follow RUBRIC.md §7, not the ETA steps (no eta-notes
-section, no forecast): list the window's advances (each marked substantive or not) and setbacks
-from the challenge's events in basis, choose the status they imply, and write the label and
-rationale as current status and prospects. Judge results, never the number of events.
+section, no forecast): list the window's advances (each marked corroborated and substantive, or not)
+and setbacks in basis (setbacks are reversals with the same evidence bar as advances, sought among
+all the section's events; say in each advance's "what" what corroborates it), choose the status they imply, and write the label and rationale as current status
+and prospects. Judge results, never the number of events.
 If the rubric cannot judge a target (e.g. its KPI series does not cover the
 window), write status "unknown" with the label "Unassessed: <reason>" and the
 basis keys rule, reason, prev and change_note (evidence may be empty). Never
@@ -358,11 +359,15 @@ wording differences account for), not closed by an unattributed move; (11)
 every failure scenario of 10% or more names its reference class with counts, or argues why no class
 can be counted and gives a sensitivity (RUBRIC.md §4.1 step 5).
 For each challenge record (RUBRIC.md §7; look up every event in basis.advances and basis.setbacks) check:
-(a) each advance marked substantive is on the challenge as framework.yaml words it (description and
-details), not a neighbouring problem; a step change, not a refinement; a demonstrated result, not an
-announcement or plan; resting on more than its proponent's word; and happened in the window (a claim
-that dates the result before the event's date counts by the claim); (b) significant setbacks in the
-window are not missing, including ones tagged with other topics of the section; (c) the status follows
+(a) each advance is on the challenge as framework.yaml words it (description and details), not a
+neighbouring problem; a demonstrated result, not an announcement or plan (nor a model, unless the
+challenge's goal is itself a model or theory); marked corroborated
+only if it rests on more than its proponent's word; marked substantive only if also a step change,
+not a refinement; and its key finding first became public in the window (RUBRIC.md §7; a
+result_date must be set where the claim dates the finding apart from the event); (b) each setback is a material
+reversal (not a measurement that the problem is still unsolved) reported by a third party or by the
+party it hurts, and significant ones are not missing, including ones tagged with other topics of the
+section; minor setbacks without a corroborated advance make Stalled, not Setback; (c) the status follows
 §7 from what survives; (d) the label and rationale match the cited events' numbers and claim no more.
 SEVERITY: MAJOR = a factual error vs the ledger, a superseded or corrected claim relied on, the
 wrong quantity, arithmetic that does not reproduce, an unattributed or falsely attributed move,

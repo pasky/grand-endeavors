@@ -60,13 +60,20 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       `views/bulletin.sh` + `views/roundup.sh` after each cutoff (weekly cutoff =
       Sunday + 2 days); needs the scheduling-budget decision above. The
       deterministic collectors already run daily (`gather/collect.sh`, systemd user
-      timer, DESIGN.md §4a), and so do the site refresh and the data push.
+      timer, DESIGN.md §4a), and so do the site refresh and the data push; stale
+      assessments are re-judged weekly (`gather/reassess.sh`, §4a).
 - [ ] A hosted Datasette (`datasette publish`); the dashboard itself is published
       (pasky.or.cz/grand-endeavors/ = `build/`) and linked from the round-ups'
       Quick Reference.
 
 ## Data quality
 
+- [ ] 🤖 **Challenge momentum vs Science's Breakthrough of the Year** (yearly, after its
+      mid-December announcement; first: 2026). Check the winner and runners-up against the
+      open-challenge statuses (gather/RUBRIC.md §7): one we have as 🧱 Stalled/Setback, or that
+      no challenge covers, is worth a look. A single outside data point, not a calibration
+      target. (2025's winner, the rise of renewables, matches net-zero-transition's 🐇; 2024's,
+      lenacapavir for HIV prevention, falls outside every challenge.)
 - [ ] 🤖 103 legacy events are still unverifiable after the sequential retry of
       2026-10-12 (`gather/reverify_legacy.py`; 44 verified + 130 corrected of
       277; logs `ledger/reverify/*-wayback2.jsonl`). Left: climate 14, fusion 16,

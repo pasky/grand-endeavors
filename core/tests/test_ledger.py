@@ -387,6 +387,12 @@ def main():
     stale_c = lambda d: "challenge:permanent-removal" in [t for t, _ in ledger.stale_targets("climate", d)]
     case("a challenge is stale once the advance it relied on leaves the 12-month window",
          not stale_c(dt.date(2027, 2, 28)) and stale_c(dt.date(2027, 3, 2)))
+    fresh_c = not stale_c(dt.date(2026, 9, 29))
+    write_jsonl(stg, [ev("2026-09-10-plant-cancelled", "2026-09-10", "A storage plant was cancelled after failing tests.",
+                         topics=("kpi",), kind="setback")])
+    ledger.merge("climate", [stg])
+    case("a setback under another topic of the section makes a challenge stale (§7 seeks them section-wide)",
+         fresh_c and stale_c(dt.date(2026, 9, 29)))
     case("assessment ties on made_at: the later appended record wins",
          (write_jsonl(ledger.path("assessments", "climate"), [dict(a, id="x-9", label="old"), dict(a, id="x-10", label="new")]) or True)
          and ledger.assessment_as_of("climate", until)["milestone:the-bend"]["label"] == "new")
@@ -447,8 +453,32 @@ def main():
     case("challenge: a partial date ends no later than its publication",
          has(ca(status="green", label="Advancing: x", b={"advances": [dict(big, event="2025-09-01-old")]}),
              "outside the window"))
+    ub = {k: "x" for k in ledger.BASIS_UNKNOWN}
     case("challenge: 'unknown' only without any verified event on it",
-         has(ca(status="unknown", label="Unassessed: x", b={k: "x" for k in ledger.BASIS_UNKNOWN}), "not 'unknown'"))
+         has(ca(status="unknown", label="Unassessed: x", b=ub), "not 'unknown'"))
+    case("challenge: an 'unknown' made before its events entered the ledger stays valid",
+         not has(ca(status="unknown", label="Unassessed: x", b=ub, made_at="2026-09-27"), "not 'unknown'"))
+    small = {"event": "2026-03-01-dac", "what": "x", "substantive": False}
+    v7 = lambda st, lab, adv, **b: ca(status=st, label=lab, rubric="v7", b=dict(advances=adv, **b))
+    case("challenge v7: every advance says whether it is corroborated; a substantive one must be",
+         has(v7("green", "Advancing: x", [big]), "needs corroborated")
+         and has(v7("green", "Advancing: x", [dict(big, corroborated=False)]), "must be corroborated")
+         and v7("green", "Advancing: x", [dict(big, corroborated=True)]) == [])
+    case("challenge v7: Inching needs a corroborated advance; claims only are Stalled",
+         has(v7("yellow", "Inching: x", [dict(small, corroborated=False)]), "needs corroborated advances")
+         and v7("yellow", "Inching: x", [dict(small, corroborated=True)]) == []
+         and v7("red", "Stalled: x", [dict(small, corroborated=False)]) == []
+         and has(v7("red", "Stalled: x", [dict(small, corroborated=True)]), "no corroborated advance"))
+    case("challenge v6 records keep their rules (no corroborated field)",
+         ca(status="yellow", label="Inching: x", b={"advances": [small]}) == [])
+    case("rubric v7 changed only challenge rules: a milestone cannot take its correction, a challenge can",
+         has(ledger.check_assessment(A(rubric="v7", rubric_correction="v7"), topics, cev), "changed only the rules")
+         and not has(v7("green", "Advancing: x", [dict(big, corroborated=True)], ), "changed only the rules"))
+    case("challenge v7: an advance may be dated apart from its event (result_date: when its finding first "
+         "became public), never after the event's publication",
+         has(v7("green", "Advancing: x", [dict(big, corroborated=True, result_date="2024-11")]), "outside the window")
+         and has(v7("green", "Advancing: x", [dict(big, corroborated=True, result_date="2026-04")]), "no later than")
+         and v7("green", "Advancing: x", [dict(big, corroborated=True, result_date="2026-02")]) == [])
     cprev = C(id="cp", status="green", label="Advancing: x", made_at="2026-10-01")
     cnext = C(id="cn", status="red", label="Stalled: x", made_at="2027-02-01", evidence=["2026-03-01-dac"],
               b={"window": {"from": "2026-02-01", "to": "2027-02-01"}, "advances": []})
@@ -473,8 +503,12 @@ def main():
     case("hysteresis: a v2 correction may re-judge a v1 record, never a v2 one",
          ledger.check_hysteresis("climate", [prev, corr2], evs2) == []
          and has(ledger.check_hysteresis("climate", [dict(prev, rubric="v2"), corr2], evs2), "already under rubric v2"))
-    case("hysteresis: no rubric downgrade (v2 -> v1 would re-open a v2 correction)",
-         has(ledger.check_hysteresis("climate", [corr2, dict(prev, id="d", made_at="2026-09-29")], evs2), "older than"))
+    down = dict({k: v for k, v in corr2.items() if k != "rubric_correction"}, id="d", rubric="v1", made_at="2026-09-29")
+    case("hysteresis: an older-rubric record after a newer one (a parallel branch) is a judgment like any other "
+         "and may be corrected, but it corrects nothing itself",
+         ledger.check_hysteresis("climate", [prev, corr2, down], evs2) == []
+         and ledger.check_hysteresis("climate", [prev, corr2, down, dict(corr2, id="e", made_at="2026-09-30")], evs2) == []
+         and has(ledger.check_hysteresis("climate", [prev, corr2, dict(down, rubric_correction="v1")], evs2), "older than"))
     aud = dict(flip, audit_correction="2026-10-14-r1")
     case("hysteresis: an audit correction may re-judge once per target per audit",
          ledger.check_hysteresis("climate", [prev, aud], evs2) == []
