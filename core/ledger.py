@@ -121,7 +121,7 @@ def review_path(section: str, run_id: str) -> str:
 
 def review_major(section: str, run_id: str, target: str | None = None) -> int | None:
     """MAJOR findings the run left (assess.sh writes them after the accepted rounds; an unverified fix
-    keeps round 1's counts): the review file's LAST line "MAJOR: <n>" is the run's total, and the
+    keeps the previous round's counts): the review file's LAST line "MAJOR: <n>" is the run's total, and the
     "MAJOR <target>: <n>" lines right before it the per-target counts. With a target: its own count;
     the total when the file has no line for it (files predating per-target counts, or a round whose
     per-target lines were inconsistent). None: no review, or no final "MAJOR: <n>" line."""

@@ -37,6 +37,7 @@ UNTIL_GIVEN="${UNTIL:-}"
 UNTIL="${UNTIL:-$(date -u +%Y-%m-%d)}"
 case "$UNTIL" in *[!0-9-]*) echo "ERROR: UNTIL must be YYYY-MM-DD" >&2; exit 1 ;; esac
 if [ "${REVIEW_EXISTING:-}" = 1 ]; then  # the current records' made_at becomes UNTIL; their targets ONLY
+	[ -z "${AUDIT:-}" ] || { echo "ERROR: REVIEW_EXISTING is an audit of its own; do not combine it with AUDIT=" >&2; exit 1; }
 	RX="$(cd "$ROOT/core" && uv run python - "$SECTION" "$UNTIL" "${ONLY:-}" <<'PY'
 import datetime as dt, sys, ledger
 sec, until, only = sys.argv[1], dt.date.fromisoformat(sys.argv[2]), sys.argv[3].split()
@@ -237,23 +238,33 @@ as_complete() {
 FALLBACK_MODE="${ASSESS_FALLBACK_MODE:-deep}"
 NOTE=""
 if [ "${REVIEW_EXISTING:-}" = 1 ]; then
-	# stage copies of the committed records (new ids, by = this run; markers that apply once per
-	# target are dropped, the merge recomputes the digest) and their committed working
+	# stage copies of the committed records (new ids, by = this run, audit_correction = this review;
+	# the once-per-target markers of the originals dropped) and their committed working
 	BY="assess:$RUN_ID"; PI_MODEL=""; NOTE=" (review of the committed records)"
-	runs="$(cd "$ROOT/core" && uv run python - "$SECTION" "$UNTIL" "$BY" "$D/$AS" "$TARGETS" <<'PY'
+	# records with evidence the reviewed ones never saw need a real re-assessment, not a review
+	stale_rx="$(uv run $ROOT/core/ledger.py stale "$SECTION" --until "$UNTIL" | cut -d'|' -f1 | while read -r t; do
+		case " $ONLY " in *" $t "*) echo "$t" ;; esac; done)"
+	[ -z "$stale_rx" ] || { echo "ERROR: REVIEW_EXISTING: these targets have evidence newer than their records; re-assess them instead: $(echo $stale_rx)" >&2; exit 1; }
+	# the review is an audit of the committed records (RUBRIC.md rule 8): its fixes may re-judge them,
+	# status included, without new evidence; the audit directory points at the review file
+	AUDIT="review-$SECTION-$RUN_ID"; RX_AUDIT_DIR="ledger/audits/$AUDIT"
+	mkdir -p "$RX_AUDIT_DIR"
+	printf '# Review of the committed %s records as of %s (REVIEW_EXISTING, run %s)\n\nThe findings, fix rounds and the models behind them: %s/%s/%s.review.md. The corrected records set "audit_correction": "%s".\n' \
+		"$SECTION" "$UNTIL" "$RUN_ID" "$NOTES_DIR" "$SECTION" "$RUN_ID" "$AUDIT" > "$RX_AUDIT_DIR/README.md"
+	runs="$(cd "$ROOT/core" && uv run python - "$SECTION" "$UNTIL" "$BY" "$D/$AS" "$TARGETS" "$AUDIT" <<'PY'
 import datetime as dt, json, sys, ledger
-sec, until, by, out, targets = sys.argv[1], dt.date.fromisoformat(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5]
+sec, until, by, out, targets, audit = sys.argv[1], dt.date.fromisoformat(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5], sys.argv[6]
 ids = dict(l.split("|") for l in targets.split("\n") if l.strip())
 cur = ledger.assessment_as_of(sec, until)
 runs = []
 with open(out, "w") as f:
     for t, aid in ids.items():
         a = {k: v for k, v in cur[t].items()
-             if k not in ("_line", "evidence_digest", "audit_correction", "rubric_correction")}
+             if k not in ("_line", "audit_correction", "rubric_correction")}  # (the digest stays: same evidence)
         r = ledger.assess_run(a)
         if r and r not in runs:
             runs.append(r)
-        a.update(id=aid, by=by)
+        a.update(id=aid, by=by, audit_correction=audit)
         f.write(json.dumps(a, ensure_ascii=False) + "\n")
 print("\n".join(runs))
 PY
@@ -296,11 +307,12 @@ ASSESSOR_MODEL="$(assessor_model)"   # (recorded with the notes, review and comm
 # REVIEW: the ETA audit (2026-10-14 rounds, data ledger/audits/) as a permanent stage. A fresh agent in
 # another mode (ASSESS_REVIEW_MODE, default deep; the same mode as a deep-fallback assessor, which is
 # then not "another" model) audits the staged milestone and challenge records + notes (challenges since
-# 2026-10-28, after an audit of their first assessments changed 4 of 21 colours); MAJOR findings get ONE fix
-# attempt by the assessor and one re-review. What remains is committed with the run: the accepted
-# review rounds, then the findings left: a "MAJOR <target>: <n>" line per reviewed target and a final
+# 2026-10-28, after an audit of their first assessments changed 4 of 21 colours); while MAJOR findings
+# remain, the assessor fixes and the reviewer re-reviews, REVIEW_FIX_ROUNDS times at most (default 3).
+# What remains is committed with the run: the accepted review rounds (each naming its reviewer's model),
+# then the findings left: a "MAJOR <target>: <n>" line per reviewed target and a final
 # "MAJOR: <n>" = their total (both from the last accepted round; a fix whose re-review failed keeps
-# round 1's counts; a round whose per-target lines do not list exactly the reviewed targets or do not
+# the previous round's counts; a round whose per-target lines do not list exactly the reviewed targets or do not
 # sum to its total contributes the total only); ledger.py check warns per current target while its
 # count (else the total) is > 0. A failed or blocked review is noted, never
 # fatal; the one fatal case is a reviewer that edits what it reviews. REVIEW=0 skips the stage.
@@ -318,6 +330,9 @@ the previous record per target in ledger/assessments/$SECTION.jsonl and its note
 $NOTES_DIR/$SECTION/<run id>.md (prev.by = "assess:<run id>[:mode]"). Evidence: effective events in
 ledger/events/<section>.jsonl; series:
     uv run $ROOT/core/ledger.py series <section> <metric> --as-of $UNTIL
+$( [ "${REVIEW_EXISTING:-}" = 1 ] && printf '%s\n' "The staged records are copies of the COMMITTED current records (new ids; by = this run): review
+them as they stand. For the comparison and check (6), \"previous record\" means the one BEFORE the reviewed
+record (the reviewed one is the last for its target in ledger/assessments/$SECTION.jsonl).")
 $( [ -n "${2:-}" ] && printf '%s\n' "This is a RE-REVIEW after the assessor's fix: read $2 first. For each of its MAJOR findings say
 whether it is fixed or soundly rebutted in the notes' '## Review response' (an unresolved one stays
 MAJOR), then check the revised files afresh for regressions.")
@@ -396,7 +411,9 @@ fix_intro() {  # what the assessor is asked to revise
 	if [ "${REVIEW_EXISTING:-}" = 1 ]; then
 		echo "$AS holds copies of the committed records under review (new ids; by = this run), and, for
 milestones, $STAGE/eta-notes.md their committed working: revise those, do not start over. Keep each
-record's basis.change_note account of the move from the previous assessment and add what this review fix changed."
+record's basis.change_note account of the move from the previous assessment (for these copies, \"prev\" above
+is the record BEFORE the reviewed one) and add what this review fix changed. They set audit_correction
+\"$AUDIT\" (RUBRIC.md rule 8): a finding may change a status without new evidence."
 	else
 		echo "You already staged $AS (and, for milestones, $STAGE/eta-notes.md) in this run (your draft: do not
 start over)."
@@ -458,6 +475,9 @@ $STAGE/eta-notes.md (create it if this run has none; add to it in later rounds).
 }
 # --- end review stage ---
 case "$TARGETS" in *milestone:*|*challenge:*) if [ "${REVIEW:-1}" != 0 ]; then review_stage; fi ;; esac
+if [ "${REVIEW_EXISTING:-}" = 1 ] && [ ! -s "$STAGE/review.md" ]; then  # nothing reviewed: never commit mere copies
+	rm -rf "$RX_AUDIT_DIR"; echo "ERROR: REVIEW_EXISTING: the review failed or was skipped; nothing committed" >&2; exit 1
+fi
 
 # READER PASS: the label and rationale are the dashboard's answer to "where are we, and why?"; a
 # reviewer on ANOTHER MODEL than the assessor (ASSESS_READER_MODE, default best; oracle when best is the
@@ -559,7 +579,7 @@ reader_pass() {  # updates NOTE; writes $STAGE/reader.md (nothing when the revie
 	if [ "$PI_RC" = 0 ] && [ -z "${PI_BLOCKED:-}" ] && as_complete \
 		&& [ "$others" = "$(printf '%s\n' "$sums" | grep -v " $AS\$" || true)" ] \
 		&& changed="$(text_fix_ok "$STAGE/reader-draft/$(basename "$AS")" "$AS")"; then
-		NOTE="$NOTE (reader: $edits suggested, $changed record(s) reworded)"
+		NOTE="$NOTE (reader: $edits suggested, $changed record(s) reworded)"; READER_FIXED=1
 	else  # a failed fix, or one that changed more than label/rationale text, never replaces the draft
 		for f in "$STAGE/reader-draft/"*; do cp "$f" "$STAGE/$(basename "$f")"; done
 		echo "WARN: the reader fix failed or changed more than label/rationale text; committing the draft unchanged" >&2
@@ -577,13 +597,19 @@ uv run $ROOT/core/ledger.py merge "$SECTION" --assessments "$AS"
 # provenance: the model behind each committed file (a model switch shows in the data); the review
 # file names its reviewer per round (review_stage)
 if [ -s "$STAGE/eta-notes.md" ]; then mkdir -p "$NOTES_DIR/$SECTION"
-	{ printf 'Assessor: %s (run %s)\n\n' "$ASSESSOR_MODEL" "$RUN_ID"; cat "$STAGE/eta-notes.md"; } > "$NOTES"; fi
+	if [ "${REVIEW_EXISTING:-}" = 1 ]; then head="Review fixes by the assessor: $ASSESSOR_MODEL (run $RUN_ID); the working below is copied from the reviewed run(s), whose notes name their own models."
+	else head="Assessor: $ASSESSOR_MODEL (run $RUN_ID)"; fi
+	{ printf '%s\n\n' "$head"; cat "$STAGE/eta-notes.md"; } > "$NOTES"; fi
 if [ -s "$STAGE/review.md" ]; then mkdir -p "$NOTES_DIR/$SECTION"; cp "$STAGE/review.md" "$REVIEW_FILE"; fi
 if [ -s "$STAGE/reader.md" ]; then mkdir -p "$NOTES_DIR/$SECTION"
-	{ printf 'Reader: %s; its fix by the assessor: %s\n\n' "${READER_BY:-?}" "$ASSESSOR_MODEL"; cat "$STAGE/reader.md"; } > "$READER_FILE"; fi
-MODELS="assessor $ASSESSOR_MODEL$( [ -s "$STAGE/review-1.by" ] && echo "; reviewer $(sort -u "$STAGE"/review-*.by | sed 's/ (pi mode.*//' | paste -sd/)")$( [ -n "${READER_BY:-}" ] && echo "; reader ${READER_BY% (pi mode*}")"
+	{ printf 'Reader: %s%s\n\n' "${READER_BY:-?}" "$( [ -n "${READER_FIXED:-}" ] && echo "; its rewording by the assessor: $ASSESSOR_MODEL")"; cat "$STAGE/reader.md"; } > "$READER_FILE"; fi
+# (if-statements, not "$(test && echo)": an assignment takes its last substitution's status, fatal under set -e)
+if [ "${REVIEW_EXISTING:-}" = 1 ]; then MODELS="fixes $ASSESSOR_MODEL"; else MODELS="assessor $ASSESSOR_MODEL"; fi
+reviewers="$(for f in "$STAGE"/review-[0-9]*.md; do [ -s "$f" ] && [ -s "${f%.md}.by" ] && sed 's/ (pi mode.*//' "${f%.md}.by"; done | sort -u | paste -sd/ -)"
+if [ -n "$reviewers" ]; then MODELS="$MODELS; reviewer $reviewers"; fi
+if [ -n "${READER_BY:-}" ]; then MODELS="$MODELS; reader ${READER_BY% (pi mode*}"; fi
 uv run $ROOT/core/ledger.py check "$SECTION"
 commit "assess $SECTION as of $UNTIL$( [ "${CORRECTION:-}" = 1 ] && echo " (rubric $RUBRIC correction)"): $(echo "$TARGETS" | cut -d'|' -f1 | tr '\n' ' ')$NOTE$( [ -n "${AUDIT:-}" ] && echo " (audit: $AUDIT)") (models: $MODELS)" \
-	"ledger/assessments/$SECTION.jsonl" "$NOTES" "$REVIEW_FILE" "$READER_FILE"
+	"ledger/assessments/$SECTION.jsonl" "$NOTES" "$REVIEW_FILE" "$READER_FILE" ${RX_AUDIT_DIR:+"$RX_AUDIT_DIR"}
 warn_drivers
 echo ">>> done: assess $SECTION as of $UNTIL"
