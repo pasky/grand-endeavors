@@ -176,7 +176,7 @@ case("metr: emits the release-cohort ids only (never the as-publicly-evaluated *
      {r["metric"] for r in mrow if r["metric"].startswith("metr-") and r["metric"] != robots_software.METR2}
      == {"metr-50-horizon-by-release", "metr-80-horizon-by-release"})
 case("metr: legacy rows of the old *-frontier ids are NOT re-stated under the new ids",
-     not any(r["obs"] == "2025-11" and r["metric"] in robots_software.METRICS.values() for r in robots_software.collect(
+     not any(r["obs"] == "2025-11" and r["metric"] != robots_software.GAP_METR2 for r in robots_software.collect(
          FIX, TODAY, "x", [{"metric": "metr-80-horizon-frontier", "obs": "2025-11"},
                            {"metric": "metr-50-horizon-frontier", "obs": "2025-11"}])))
 r = mk[("metr-80-horizon-by-release", "2026-02-19")]
@@ -343,7 +343,12 @@ m2raw = {r["model"]: r for p in json.loads(fixture(os.path.basename(rs.METR2_URL
 case("metr th2: 80% horizons from METR's logistic fits (their 50% point is METR's own horizon), below the 50% ones",
      len(m2) == 15 and all(abs(f["h50"] * 60 / m2raw[f["id"]]["horizon_minutes"] - 1) < 1e-4 and f["h80"] < f["h50"]
                            for f in m2)
-     and raises_exit(rs.metr2_fits, fixture(os.path.basename(rs.METR2_URL)).replace(rs.METR2_CHART, "other/chart", 1)))
+     and round(next(f["h80"] for f in m2 if f["id"] == "GPT-6 Astra"), 2) == 7.20)
+m2txt = fixture(os.path.basename(rs.METR2_URL))
+case("metr th2: another chart, a fit whose success rises with length, or one outside the task range fails loudly",
+     raises_exit(rs.metr2_fits, m2txt.replace(rs.METR2_CHART, "other/chart", 1))
+     and raises_exit(rs.metr2_fits, m2txt.replace('"logit_slope_per_ln_minute": -', '"logit_slope_per_ln_minute": ', 1))
+     and raises_exit(rs.metr2_fits, m2txt.replace('"horizon_within_task_range": true', '"horizon_within_task_range": false', 1)))
 case("rli: percentages are exact decimals, so half-up rounding holds at ties (0.07035 -> 7.04)",
      common.round_half_up(rs.rli_models([{"Model version": "m", "Score": "0.07035", "Release date": "2026-01-01"}])
                           [0]["value"], 2) == "7.04")

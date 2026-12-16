@@ -110,11 +110,14 @@ CROSS-CHECKS (not KPI inputs; the task-horizon driver's tripwire in data drivers
     trials, so the 4.0 rows stay as they were and are not re-stated.
   metr-th2v-h80-by-release / horizon-80-gap-metr-th2-v2: METR's new suite (METR2_URL), release-cohort
     frontier of the 80% horizons of its per-model logistic fits on TH1.1 + TH2 verifiable (15 models
-    to Claude Opus 5.5 and GPT-6 Astra in the 2026-11-20 update, all within the task range), and their
+    to Claude Opus 5.5 and GPT-6 Astra in the 2026-11-20 update, all within the task range; a fit
+    outside it fails loudly), and their
     monthly gap against the conversion like the gaps above (models mapped to ECI names, METR2_ECI_NAMES
-    where they differ; a model without an ECI score drops out). The out-of-sample check of the
-    extrapolated line: its 80% horizons rise 0.205 doublings per ECI point against the conversion's
-    0.208, 0.10 doublings below it beyond the top calibration pair (data
+    where they differ; a model without an ECI score drops out). Measurements the line was not fitted
+    on (7 of the 15 models are calibration models, and TH1.1 tasks are in the suite), 8 models beyond
+    its range: its 80% horizons rise 0.205 doublings per ECI point across all 15 against the
+    conversion's 0.208 (0.225 +- 0.027 over the 8 beyond the top calibration pair), 0.10 doublings
+    below it there (data
     ledger/audits/2026-11-21-metr-q4-update; 2026-12-16-task-horizon-refit). Not on the conversion's
     scale exactly: METR's new fits on TH1.1 alone run ~0.5 doublings above the TH1.1 file it was fitted
     on, the harder TH2 tasks bring them back down; the gap checks the slope and gives an offset.
@@ -416,11 +419,19 @@ def metr2_fits(text: str) -> list[dict]:
         raise SystemExit(f"{METR2_URL}: no logistic fits")
     out = []
     for r in fits:
-        b0, b1 = float(r["logit_intercept"]), float(r["logit_slope_per_ln_minute"])
+        try:
+            b0, b1 = float(r["logit_intercept"]), float(r["logit_slope_per_ln_minute"])
+            dt.date.fromisoformat(r["released"])
+            name, in_range = r["model"], r["horizon_within_task_range"]
+        except (KeyError, TypeError, ValueError) as e:
+            raise SystemExit(f"{METR2_URL}: malformed logistic fit {r!r} ({e})")
         if not b1 < 0:
-            raise SystemExit(f"{METR2_URL}: {r['model']}: success does not fall with task length (slope {b1})")
-        dt.date.fromisoformat(r["released"])
-        out.append({"id": r["model"], "release": r["released"], "h80": math.exp((math.log(4) - b0) / b1) / 60,
+            raise SystemExit(f"{METR2_URL}: {name}: success does not fall with task length (slope {b1})")
+        if in_range is not True:   # extrapolated past the suite's longest task: no measurement
+            raise SystemExit(f"{METR2_URL}: {name}: 50% horizon outside the task range; review before using it")
+        if any(o["id"] == name for o in out):
+            raise SystemExit(f"{METR2_URL}: {name}: two logistic fits")
+        out.append({"id": name, "release": r["released"], "h80": math.exp((math.log(4) - b0) / b1) / 60,
                     "h50": math.exp(-b0 / b1) / 60})
     return out
 

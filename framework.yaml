@@ -154,9 +154,10 @@ endeavors:
                   the same comparison for the 15 models in METR's November 2026 update, measured on its
                   original tasks plus the automatically scored ones among its harder new tasks. The line was
                   not fitted on these measurements, and 8 of the models score above its highest-scoring one,
-                  so this is the out-of-sample check. Their horizons double every 4.9 ECI points, against the
-                  line's 4.8, and the frontier average has stayed within a fifth of a doubling of the line
-                  since June 2026 (−0.03 in September and October, −0.13 in November). It has no value for
+                  so this is the out-of-sample check. Across all 15, their horizons double every 4.9 ECI
+                  points, against the line's 4.8 (the 8 above its highest-scoring model alone: every 4.4, give
+                  or take half a point), and the frontier average has stayed within a fifth of a doubling of the line since
+                  June 2026 (−0.03 in September and October, −0.13 in November). It has no value for
                   December: today's frontier is more than 5 ECI points above METR's models, so the check
                   resumes with METR's next update. It confirms the line's rate more firmly than its level, for
                   two reasons: the human times of the new tasks are mostly METR's estimates, not measured; and
@@ -197,8 +198,7 @@ endeavors:
                 6.0 points (about 20% flatter), and no model beyond the calibration range is left. So: compatible
                 with the conversion's slope, too uncertain to validate its extrapolation. If only the slope
                 beyond the calibration range were that flatter one, today's software horizon would be about
-                1.7× too high, a little more than the half-doubling a single model typically misses the line
-                by.
+                1.7× too high, more than the half-doubling a single model typically misses the line by.
               metrics: [aisi-cyber-h80-by-release]
         milestones:
           - slug: the-linux-kernel-patch

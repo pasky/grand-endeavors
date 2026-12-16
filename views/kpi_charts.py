@@ -28,7 +28,7 @@ CALIBRATION_JSON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 AISI_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-11-06-eci-bayesian", "aisi_models.csv")
 # every model of METR's 2026-suite fits (the ledger series holds only the frontier steps), with its ECI
 METR2_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-12-16-task-horizon-refit", "metr2_models.csv")
-METR2_PUBLISHED = "2026-11-20"
+METR2_RECORDED = "2026-12-16"   # the file and its ECI values date from then (its ledger series too)
 SEC = "robots-software"
 # series colours (also in the legends); METR measured = ink
 C_SW, C_RW, C_BL, C_METR, C_SWM, C_AISI = "#2563eb", "#d97706", "#7c3aed", "currentColor", "#0d9488", "#dc2626"
@@ -155,7 +155,7 @@ class Plot:
         self.add(f'<g class="cp"><title>{esc(tip)}</title>{g}</g>')
 
     def svg(self, title: str, legend: list[tuple[str, str, str]] = (), ylabel: str = "", caption: str = "") -> str:
-        """legend: (colour, kind 'line'|'dash'|'dot'|'hollow'|'diamond'|'tri'|'bar', label), along the top
+        """legend: (colour, kind 'line'|'dash'|'dot'|'hollow'|'diamond'|'tri'|'square'|'bar', label), along the top
         (wrapping; the plot moves down to make room); ylabel: the left axis title."""
         x, row, items = 4, 0, []
         for color, kind, lab in legend:
@@ -198,7 +198,7 @@ def _calibration(as_of: dt.date, part: str = "eci") -> dict | None:
 
 def _metr2_models(as_of: dt.date) -> list[dict]:
     import csv
-    if str(as_of) < METR2_PUBLISHED:
+    if str(as_of) < METR2_RECORDED:
         return []
     try:
         with open(METR2_MODELS, encoding="utf-8") as f:
@@ -415,7 +415,7 @@ def eci_calibration(db, as_of: dt.date) -> str:
                  [(C_METR, "hollow", f"METR measured, original suite ({len(pairs)} models: the fit)"),
                   (C_SW, "line", f"the fit: ×2 every {1 / b:.1f} ECI points"),
                   (C_SW, "bar", f"±{sd:.1f} doublings (typical miss)"), (C_SW, "dot", "today's frontier")]
-                 + ([(C_METR, "square", f"METR's 2026 suite ({len(m2)} models, not in the fit)")] if m2 else [])
+                 + ([(C_METR, "square", f"METR's 2026 suite ({len(m2)} models, measured anew: not fitted on)")] if m2 else [])
                  + [
                   (C_AISI, "tri", "UK AISI cyber, models with an ECI score (compare the slope, not the level)")],
                  ylabel="80% horizon (human hours, log scale)")

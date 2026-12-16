@@ -30,8 +30,9 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
 - [ ] **Task horizons at the frontier are measured only now and then** (2026-10-18; updated
       2026-12-16): METR's 2026 suite (2026-11-20, quarterly, months after the models it covers) now
       checks the KPI's ECI line out of sample (horizon-80-gap-metr-th2-v2, -0.03 to -0.13 doublings at
-      the frontier; data ledger/audits/2026-11-21-metr-q4-update), so the task-horizon tripwire has two
-      frontier series until METR's models fall behind. Each METR update is a manual step: a new figure
+      the frontier; data ledger/audits/2026-12-16-task-horizon-refit), so the task-horizon tripwire has a
+      second frontier series until METR's models fall behind (METR's TH1.1 gap shares models and tasks
+      with it, but ended 2026-05). Each METR update is a manual step: a new figure
       URL in robots_software.py METR2_URL (check the chart name and model names, METR2_ECI_NAMES).
       SWE-Marathon cannot resolve the frontier (its 80% horizon sits near 10 h for every frontier
       model); no other benchmark fills in (~25 scouted 2026-10-18, each verdict in data
