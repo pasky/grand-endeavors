@@ -27,14 +27,17 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       forbid systematic compilation without written permission while its API docs allow
       non-commercial use: consider asking data@manifold.markets.
 
-- [ ] **Nothing measures task horizons at the frontier** (2026-10-18): METR stopped, and
+- [ ] **Task horizons at the frontier are measured only now and then** (2026-10-18; updated
+      2026-12-16): METR's 2026 suite (2026-11-20, quarterly, months after the models it covers) now
+      checks the KPI's ECI line out of sample (horizon-80-gap-metr-th2-v2, -0.03 to -0.13 doublings at
+      the frontier; data ledger/audits/2026-11-21-metr-q4-update), so the task-horizon tripwire has two
+      frontier series until METR's models fall behind. Each METR update is a manual step: a new figure
+      URL in robots_software.py METR2_URL (check the chart name and model names, METR2_ECI_NAMES).
       SWE-Marathon cannot resolve the frontier (its 80% horizon sits near 10 h for every frontier
-      model), so the KPI's ECI line is unchecked where it extrapolates, and the task-horizon
-      tripwire (two gap series, data drivers.yaml) cannot fire. No existing benchmark fills in
-      (~25 scouted 2026-10-18, each verdict in data ledger/audits/2026-10-18-horizon-sources:
-      read it before scouting again). The fix is our own time-tagged benchmark: pass/fail tasks with
-      measured human hours from ~1 h to weeks (so the frontier's 80% point falls inside the
-      range), run on frontier models as they ship, per-trial results public.
+      model); no other benchmark fills in (~25 scouted 2026-10-18, each verdict in data
+      ledger/audits/2026-10-18-horizon-sources: read it before scouting again). A continuous source
+      would still be our own time-tagged benchmark: pass/fail tasks with measured human hours from
+      ~1 h to weeks, run on frontier models as they ship, per-trial results public.
 - [ ] **GDPx as an ECI-independent cross-check** (2026-11-06): SemiAnalysis's GDPx v1.0 (206 agentic
       tasks, 11 domains, best model 12%) ranks the 17 models it shares with ECI almost as ECI does
       (Spearman 0.92, 0.98 without its safety-classifier domains; data

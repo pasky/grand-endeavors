@@ -38,6 +38,14 @@ SOURCES
   https://metr.org/time-horizons/ ("Time Horizon 1.1"). METR stopped updating it (page
   changelog 2026-09-08: "no longer actively updated"; last model released 2026-04-07). It is
   still read because it is the (frozen) calibration source.
+  METR2_URL: the data (JSON) behind the per-model logistic-fit figure of METR's 2026-11-20
+  capability update (https://metr.org/blog/2026-11-20-q4-2026-capability-update/, Appendix B, "TH1.1
+  + TH2 Verifiable"): {"chart": "horizon_logistics/th1_1_and_new_set_verifiable", "panels": [{"tables":
+  [..., {"name": "logistic fits", "rows": [{model, released, logit_intercept,
+  logit_slope_per_ln_minute, horizon_minutes (50%), horizon_within_task_range}]}]}]}. METR published
+  no data file for its new suite (TH2: 36 harder tasks with human (score, time) thresholds, mostly
+  researcher-estimated); its time-horizons page and YAML stay TH1.1's. One URL per update (hashed
+  asset name): a new update is a reviewed change of METR2_URL.
   Format (YAML, parsed line-wise by `yaml_paths`, no dependency):
     benchmark_name: METR-Horizon-v1.1
     results:
@@ -100,6 +108,16 @@ CROSS-CHECKS (not KPI inputs; the task-horizon driver's tripwire in data drivers
     capability and a stall in them is weak evidence. It replaced terminal-bench-4-pass-by-release
     (4.0, retired after 2026-W45; the leaderboard page no longer serves it): 4.1 re-graded the same
     trials, so the 4.0 rows stay as they were and are not re-stated.
+  metr-th2v-h80-by-release / horizon-80-gap-metr-th2-v2: METR's new suite (METR2_URL), release-cohort
+    frontier of the 80% horizons of its per-model logistic fits on TH1.1 + TH2 verifiable (15 models
+    to Claude Opus 5.5 and GPT-6 Astra in the 2026-11-20 update, all within the task range), and their
+    monthly gap against the conversion like the gaps above (models mapped to ECI names, METR2_ECI_NAMES
+    where they differ; a model without an ECI score drops out). The out-of-sample check of the
+    extrapolated line: its 80% horizons rise 0.205 doublings per ECI point against the conversion's
+    0.208, 0.10 doublings below it beyond the top calibration pair (data
+    ledger/audits/2026-11-21-metr-q4-update; 2026-12-16-task-horizon-refit). Not on the conversion's
+    scale exactly: METR's new fits on TH1.1 alone run ~0.5 doublings above the TH1.1 file it was fitted
+    on, the harder TH2 tasks bring them back down; the gap checks the slope and gives an offset.
   Other candidate horizon sources, checked and rejected: data ledger/audits/2026-10-18-horizon-sources.
   Calibration lab effects (recorded, not applied): mean residual of the second calibration's 20
   pairs at 80% Anthropic +0.04 +- 0.17 doublings (8 models), OpenAI -0.05 +- 0.15 (10), Google
@@ -131,6 +149,7 @@ import argparse
 import csv
 import datetime as dt
 import io
+import json
 import math
 import os
 import re
@@ -163,6 +182,12 @@ SWE_VERSION = "v1.1"   # the suite the swe-marathon-* ids measure; another versi
 GAP_SWE, GAP_METR = "horizon-80-gap-swe-marathon-v2", "horizon-80-gap-metr-v2"
 GAP_WINDOW = 5   # ECI points below the month's ECI frontier that still count as frontier (~1 doubling)
 TB41 = terminal_bench.ID   # terminal-bench-4-pass-by-release (4.0) retired after 2026-W45
+# METR's new-suite horizons (TH1.1 + TH2 verifiable; module doc, CROSS-CHECKS): the data behind one
+# figure of its 2026-11-20 capability update. A later METR update is a new URL: a reviewed change here.
+METR2_URL = "https://metr.org/assets/images/q4-2026-capability-update/38489df50654d5c6.json"
+METR2_CHART = "horizon_logistics/th1_1_and_new_set_verifiable"
+METR2_ECI_NAMES = {"GPT-4o": "GPT-4o (May 2024)"}   # METR's model name -> Epoch's, where they differ
+METR2, GAP_METR2 = "metr-th2v-h80-by-release", "horizon-80-gap-metr-th2-v2"
 
 # METR TH1.1 model id -> Epoch ECI model name (models in both files; Mythos Preview, GPT-5.1
 # Codex Max, GPT-5.3 Codex (in the ECI file until at least 2026-10-18, gone by 2026-11-03) and
@@ -375,6 +400,31 @@ def calibrate(metr_models: list[dict], eci: list[dict], q: str = "p50") -> dict:
             "top_eci": max(x for x, _ in pts)}
 
 
+def metr2_fits(text: str) -> list[dict]:
+    """[{id, release, h80, h50 (hours)}] of METR's per-model logistic fits on TH1.1 + TH2 verifiable:
+    P(success at length t minutes) = sigma(intercept + slope * ln t), q-horizon = exp((logit q - intercept)
+    / slope). Another chart, no fits, or a fit whose success does not fall with length fails loudly."""
+    try:
+        d = json.loads(text)
+    except ValueError:
+        raise SystemExit(f"{METR2_URL}: not JSON")
+    if d.get("chart") != METR2_CHART:
+        raise SystemExit(f"{METR2_URL}: chart {d.get('chart')!r}, expected {METR2_CHART!r}")
+    fits = [r for p in d.get("panels", []) for t in p.get("tables", []) if t.get("name") == "logistic fits"
+            for r in t.get("rows", [])]
+    if not fits:
+        raise SystemExit(f"{METR2_URL}: no logistic fits")
+    out = []
+    for r in fits:
+        b0, b1 = float(r["logit_intercept"]), float(r["logit_slope_per_ln_minute"])
+        if not b1 < 0:
+            raise SystemExit(f"{METR2_URL}: {r['model']}: success does not fall with task length (slope {b1})")
+        dt.date.fromisoformat(r["released"])
+        out.append({"id": r["model"], "release": r["released"], "h80": math.exp((math.log(4) - b0) / b1) / 60,
+                    "h50": math.exp(-b0 / b1) / 60})
+    return out
+
+
 # --- collection --------------------------------------------------------------------------------------
 def collect(fixture: str | None, today: dt.date, collector: str, existing=()) -> list[dict]:
     reg = common.registry(SECTION)
@@ -436,14 +486,21 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
         for metric, q in ((SWE80, "h80"), (SWE50, "h50")):
             swm[metric].append({"id": model, "release": rel, "value": Decimal(repr(f[q])), "ci": ci})
 
+    # METR's new suite: 80% horizons of its per-model logistic fits (metr2_fits)
+    m2 = metr2_fits(common.fetch(METR2_URL, fixture))
+    metr2 = [{"id": f["id"], "release": f["release"], "value": Decimal(repr(f["h80"])),
+              "ci": f"; 50% horizon {f['h50']:.1f} h; release date per METR"} for f in m2]
+
     # cross-checks of the calibration: monthly gaps (measured - converted), Terminal-Bench 4.1 rates
     eci_all = [(m["release"], float(m["value"])) for m in eci_models(files[ECI_MEMBER])]
     eci_of = {m["id"]: float(m["value"]) for m in eci_models(files[ECI_MEMBER])}
     measured = {
+        GAP_METR2: [(f["id"], f["release"], eci_of[e], f["h80"]) for f in m2
+                    if (e := METR2_ECI_NAMES.get(f["id"], f["id"])) in eci_of],
         GAP_SWE: [(m["id"], m["release"], eci_of[m["id"]], float(m["value"])) for m in swm[SWE80] if m["id"] in eci_of],
         GAP_METR: [(mid, m["release"], eci_of[CALIBRATION_PAIRS[mid]], m["p80"]["estimate"] / 60) for m in ms
                    if "p80" in m and (mid := m["id"]) in CALIBRATION_PAIRS and CALIBRATION_PAIRS[mid] in eci_of]}
-    src_of = {GAP_SWE: swe_marathon.INDEX_URL, GAP_METR: URL}
+    src_of = {GAP_SWE: swe_marathon.INDEX_URL, GAP_METR: URL, GAP_METR2: METR2_URL}
     for metric, pts in measured.items():
         gaps = gap_months(pts, eci_all, today)
         for obs, (g, pool) in gaps.items():
@@ -459,7 +516,8 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
            "ci": f"; {r['n_trials']} trials, 95% CI +-{r['ci95']} pp"} for r in
           terminal_bench.rows(common.fetch(terminal_bench.URL, os.path.join(fixture, "tbench") if fixture else None))]
 
-    series = {ECI: eci, RLI: rli, SWE80: steps(swm[SWE80]), SWE50: steps(swm[SWE50]), TB41: steps(tb)}
+    series = {ECI: eci, RLI: rli, SWE80: steps(swm[SWE80]), SWE50: steps(swm[SWE50]), TB41: steps(tb),
+              METR2: steps(metr2)}
     for metric, (kind, q) in HORIZONS.items():
         if kind != "blend":
             series[metric] = eci if kind == "software" else rli_h
@@ -473,7 +531,7 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
         parts = [at(eci, when), at(rli_h, when)] if kind == "blend" else [at(series[metric], when)]
         if None in parts:
             src = (swe_marathon.INDEX_URL if metric in (SWE80, SWE50) else terminal_bench.URL if metric == TB41
-                   else EPOCH_URL)
+                   else METR2_URL if metric == METR2 else EPOCH_URL)
             raise SystemExit(f"{metric} {obs}: held in the ledger, but no model of the current "
                              f"{src} vintage covers that date (withdraw the rows by hand)")
         m = parts[0]
@@ -483,6 +541,10 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
         elif metric in (SWE80, SWE50):
             add(metric, obs, m["value"], 3, swe_marathon.INDEX_URL,
                 f"{tag} best by release date: {m['id']} (best configuration by h80{m['ci']})")
+        elif metric == METR2:
+            add(metric, obs, m["value"], 3, METR2_URL,
+                f"{tag} best by release date: {m['id']} (METR's logistic fit on TH1.1 + TH2 verifiable, 80% "
+                f"success{m['ci']})")
         elif metric == TB41:
             add(metric, obs, m["value"], 2, terminal_bench.URL,
                 f"{tag} best Terminal-Bench 4.1 resolution rate by model release date: {m['id']}, released "
@@ -501,7 +563,7 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
     first = max(eci[0]["release"], rli_h[0]["release"])
     for b in (BLEND, BLEND80):
         new[b] = sorted({d for d in new[ECI] + [m["release"] for m in rli_h] if d >= first})
-    for metric in (ECI, RLI, *HORIZONS, SWE80, SWE50, TB41):
+    for metric in (ECI, RLI, *HORIZONS, SWE80, SWE50, TB41, METR2):
         for obs in new[metric]:
             emit(metric, obs, dt.date.fromisoformat(obs), True)
         for obs in sorted(held.get(metric, set()) - set(new[metric])):

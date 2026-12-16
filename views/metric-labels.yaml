@@ -27,6 +27,8 @@ robots-software:
   swe-marathon-h50-by-release: AI software task horizon at 50% success, measured on SWE-Marathon
   horizon-80-gap-swe-marathon-v2: "SWE-Marathon check: measured vs ECI-converted horizon, in doublings (0 = they agree)"
   horizon-80-gap-metr-v2: "METR check: measured vs ECI-converted horizon, in doublings (0 = they agree)"
+  metr-th2v-h80-by-release: AI task horizon at 80% success, measured by METR on its harder 2026 suite
+  horizon-80-gap-metr-th2-v2: "METR 2026-suite check: measured vs ECI-converted horizon, in doublings (0 = they agree)"
   terminal-bench-4-1-pass-by-release: "Terminal-Bench 4.1: best success rate (not part of ECI)"
   terminal-bench-4-pass-by-release: "Terminal-Bench 4.0: best success rate (not part of ECI)"
   aisi-cyber-h80-by-release: "UK AISI cyber task horizon at 80% success (2.5M-token cap; not METR-comparable)"

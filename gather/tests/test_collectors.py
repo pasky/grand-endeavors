@@ -173,10 +173,10 @@ mrow = robots_software.collect(FIX, TODAY, "collectors/robots_software.py@2026-0
 mk = by_key(mrow)
 case("metr: all rows pass ledger.check_obs_row against metrics/robots-software.csv", registry_ok("robots-software", mrow))
 case("metr: emits the release-cohort ids only (never the as-publicly-evaluated *-frontier ids)",
-     {r["metric"] for r in mrow if r["metric"].startswith("metr-")}
+     {r["metric"] for r in mrow if r["metric"].startswith("metr-") and r["metric"] != robots_software.METR2}
      == {"metr-50-horizon-by-release", "metr-80-horizon-by-release"})
 case("metr: legacy rows of the old *-frontier ids are NOT re-stated under the new ids",
-     not any(r["obs"] == "2025-11" for r in robots_software.collect(
+     not any(r["obs"] == "2025-11" and r["metric"] in robots_software.METRICS.values() for r in robots_software.collect(
          FIX, TODAY, "x", [{"metric": "metr-80-horizon-frontier", "obs": "2025-11"},
                            {"metric": "metr-50-horizon-frontier", "obs": "2025-11"}])))
 r = mk[("metr-80-horizon-by-release", "2026-02-19")]
@@ -197,6 +197,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy(os.path.join(FIX, "benchmark_data.zip"), tmp)
     shutil.copytree(os.path.join(FIX, "swe-marathon"), os.path.join(tmp, "swe-marathon"))
     shutil.copytree(os.path.join(FIX, "tbench"), os.path.join(tmp, "tbench"))
+    shutil.copy(os.path.join(FIX, os.path.basename(robots_software.METR2_URL)), tmp)
     v1_rows = robots_software.collect(FIX, dt.date(2026, 9, 1), "v1")
     v2_rows = robots_software.collect(tmp, TODAY, "v2", v1_rows)
 restated = by_key(v2_rows).get(("metr-80-horizon-by-release", "2026-02-19"))
@@ -268,6 +269,7 @@ def epoch_variant(tmp, rli_extra="", rli_drop=None, eci_extra=""):
     shutil.copy(os.path.join(FIX, "benchmark_results_1_1.yaml"), tmp)
     shutil.copytree(os.path.join(FIX, "swe-marathon"), os.path.join(tmp, "swe-marathon"))
     shutil.copytree(os.path.join(FIX, "tbench"), os.path.join(tmp, "tbench"))
+    shutil.copy(os.path.join(FIX, os.path.basename(rs.METR2_URL)), tmp)
     src = zipfile.ZipFile(os.path.join(FIX, "benchmark_data.zip"))
     with zipfile.ZipFile(os.path.join(tmp, "benchmark_data.zip"), "w") as z:
         eci_txt = src.read(rs.ECI_MEMBER).decode() + eci_extra
@@ -335,6 +337,13 @@ case("gap: a month whose frontier left every measured model behind has no row",
      and rs.gap_months([], eci_pts, dt.date(2026, 5, 15)) == {})
 case("gap: METR's cross-check comes from the calibration pairs (the fixture's SWE-Marathon models have no ECI: no row)",
      rs.GAP_METR in {m for m, _ in by_key(mrow)} and rs.GAP_SWE not in {m for m, _ in by_key(mrow)})
+m2 = rs.metr2_fits(fixture(os.path.basename(rs.METR2_URL)))
+m2raw = {r["model"]: r for p in json.loads(fixture(os.path.basename(rs.METR2_URL)))["panels"] for t in p["tables"]
+         for r in t["rows"]}
+case("metr th2: 80% horizons from METR's logistic fits (their 50% point is METR's own horizon), below the 50% ones",
+     len(m2) == 15 and all(abs(f["h50"] * 60 / m2raw[f["id"]]["horizon_minutes"] - 1) < 1e-4 and f["h80"] < f["h50"]
+                           for f in m2)
+     and raises_exit(rs.metr2_fits, fixture(os.path.basename(rs.METR2_URL)).replace(rs.METR2_CHART, "other/chart", 1)))
 case("rli: percentages are exact decimals, so half-up rounding holds at ties (0.07035 -> 7.04)",
      common.round_half_up(rs.rli_models([{"Model version": "m", "Score": "0.07035", "Release date": "2026-01-01"}])
                           [0]["value"], 2) == "7.04")

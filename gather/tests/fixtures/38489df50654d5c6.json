@@ -1,0 +1,278 @@
+{
+ "chart": "horizon_logistics/th1_1_and_new_set_verifiable",
+ "title": "Success Rate & Logistic Fits: TH1.1 + TH2 Verifiable Tasks",
+ "subtitle": "Each point is one human (score, time) point from the TH1.1 or TH2 Verifiable tasks, at the share of the model's runs that reach it, colored by that share. Points are spread to reduce overlap, and opacity shows each point's fit weight. The curve is the model's weighted logistic fit, and the open circle is its 50% time horizon.",
+ "note": "Trimmed copy (2026-11-21): only each panel's title and its 'logistic fits' table kept; the per-task 'task score points' tables are dropped. Source: https://metr.org/blog/2026-11-20-q4-2026-capability-update/ (Appendix B figure data).",
+ "panels": [
+  {
+   "title": "GPT-4o \u00b7 May 2024 \u00b7 50% horizon 7.72m",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "GPT-4o",
+       "released": "2024-05-13",
+       "logit_intercept": 1.68688,
+       "logit_slope_per_ln_minute": -0.825374,
+       "horizon_minutes": 7.71974,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "o1 \u00b7 Dec 2024 \u00b7 50% horizon 41.8m",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "o1",
+       "released": "2024-12-05",
+       "logit_intercept": 3.06552,
+       "logit_slope_per_ln_minute": -0.821013,
+       "horizon_minutes": 41.8391,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "GPT-5 \u00b7 Aug 2025 \u00b7 50% horizon 3.66h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "GPT-5",
+       "released": "2025-08-07",
+       "logit_intercept": 5.21296,
+       "logit_slope_per_ln_minute": -0.966998,
+       "horizon_minutes": 219.394,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Opus 4.5 \u00b7 Nov 2025 \u00b7 50% horizon 5.4h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "Claude Opus 4.5",
+       "released": "2025-11-24",
+       "logit_intercept": 5.02794,
+       "logit_slope_per_ln_minute": -0.86975,
+       "horizon_minutes": 324.052,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Opus 4.6 \u00b7 Feb 2026 \u00b7 50% horizon 7.69h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "Claude Opus 4.6",
+       "released": "2026-02-05",
+       "logit_intercept": 4.1723,
+       "logit_slope_per_ln_minute": -0.680142,
+       "horizon_minutes": 461.485,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "GPT-5.4 \u00b7 Mar 2026 \u00b7 50% horizon 5.65h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "GPT-5.4",
+       "released": "2026-03-05",
+       "logit_intercept": 5.07035,
+       "logit_slope_per_ln_minute": -0.870345,
+       "horizon_minutes": 338.891,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Opus 4.7 \u00b7 Apr 2026 \u00b7 50% horizon 8.83h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "Claude Opus 4.7",
+       "released": "2026-04-16",
+       "logit_intercept": 5.01009,
+       "logit_slope_per_ln_minute": -0.798773,
+       "horizon_minutes": 529.662,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "GPT-5.5 \u00b7 Apr 2026 \u00b7 50% horizon 11.08h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "GPT-5.5",
+       "released": "2026-04-23",
+       "logit_intercept": 6.21389,
+       "logit_slope_per_ln_minute": -0.956096,
+       "horizon_minutes": 664.633,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Opus 4.8 \u00b7 May 2026 \u00b7 50% horizon 10.22h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "Claude Opus 4.8",
+       "released": "2026-05-28",
+       "logit_intercept": 5.01886,
+       "logit_slope_per_ln_minute": -0.78196,
+       "horizon_minutes": 612.964,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Fable 5 \u00b7 Jun 2026 \u00b7 50% horizon 13.55h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "Claude Fable 5",
+       "released": "2026-06-09",
+       "logit_intercept": 6.97412,
+       "logit_slope_per_ln_minute": -1.04081,
+       "horizon_minutes": 812.961,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "GPT-5.6 Sol \u00b7 Jul 2026 \u00b7 50% horizon 12.69h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "GPT-5.6 Sol",
+       "released": "2026-07-09",
+       "logit_intercept": 6.13979,
+       "logit_slope_per_ln_minute": -0.925292,
+       "horizon_minutes": 761.675,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Opus 5 \u00b7 Jul 2026 \u00b7 50% horizon 20.21h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "Claude Opus 5",
+       "released": "2026-07-24",
+       "logit_intercept": 6.74663,
+       "logit_slope_per_ln_minute": -0.950126,
+       "horizon_minutes": 1212.9,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Fable 5.1 \u00b7 Sep 2026 \u00b7 50% horizon 33.97h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "Claude Fable 5.1",
+       "released": "2026-09-01",
+       "logit_intercept": 6.6607,
+       "logit_slope_per_ln_minute": -0.874121,
+       "horizon_minutes": 2038.33,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "GPT-6 Astra \u00b7 Sep 2026 \u00b7 50% horizon 58.36h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "GPT-6 Astra",
+       "released": "2026-09-03",
+       "logit_intercept": 5.40694,
+       "logit_slope_per_ln_minute": -0.66253,
+       "horizon_minutes": 3501.83,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Opus 5.5 \u00b7 Sep 2026 \u00b7 50% horizon 48.42h",
+   "tables": [
+    {
+     "name": "logistic fits",
+     "rows": [
+      {
+       "model": "Claude Opus 5.5",
+       "released": "2026-09-22",
+       "logit_intercept": 5.7364,
+       "logit_slope_per_ln_minute": -0.719357,
+       "horizon_minutes": 2905.47,
+       "horizon_within_task_range": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

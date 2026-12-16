@@ -26,6 +26,9 @@ CALIBRATION_JSON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 # the figure in audit 2026-10-18-aisi-cyber, which documents and verifies it; this copy carries the
 # models' Bayesian ECI (2026-11-05), the scale of the second calibration the chart draws
 AISI_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-11-06-eci-bayesian", "aisi_models.csv")
+# every model of METR's 2026-suite fits (the ledger series holds only the frontier steps), with its ECI
+METR2_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-12-16-task-horizon-refit", "metr2_models.csv")
+METR2_PUBLISHED = "2026-11-20"
 SEC = "robots-software"
 # series colours (also in the legends); METR measured = ink
 C_SW, C_RW, C_BL, C_METR, C_SWM, C_AISI = "#2563eb", "#d97706", "#7c3aed", "currentColor", "#0d9488", "#dc2626"
@@ -88,7 +91,7 @@ def pretty_model(mid: str) -> str:
 def _model(note: str) -> str:
     """The model a collector note names ('... ECI 166.82 of Claude Opus 5.5 (released ...')."""
     m = (re.search(r"\bof (.+?) \(released", note) or re.search(r"frontier: (\S+) \(", note)
-         or re.search(r"release date: (.+?) \((?:best|released)", note))
+         or re.search(r"release date: (.+?) \((?:best|released|METR's)", note))
     return pretty_model(m[1]) if m else ""
 
 
@@ -141,6 +144,9 @@ class Plot:
         if shape == "tri":
             g = (f'<path d="M{X:.1f},{Y - r - 1.5:.1f}L{X + r + 1:.1f},{Y + r:.1f}L{X - r - 1:.1f},{Y + r:.1f}Z" '
                  f'fill="{fill}" stroke="{color}" stroke-width="1.2"/>')
+        elif shape == "square":
+            g = (f'<rect x="{X - r:.1f}" y="{Y - r:.1f}" width="{2 * r:.1f}" height="{2 * r:.1f}" fill="{fill}" '
+                 f'stroke="{color}" stroke-width="1.4"/>')
         elif shape == "diamond":
             g = (f'<path d="M{X:.1f},{Y - r - 1:.1f}L{X + r + 1:.1f},{Y:.1f}L{X:.1f},{Y + r + 1:.1f}'
                  f'L{X - r - 1:.1f},{Y:.1f}Z" fill="{fill}" stroke="{color}" stroke-width="1.4"/>')
@@ -163,6 +169,7 @@ class Plot:
                     "dot": f'<circle cx="{x + 7}" cy="{y}" r="3.2" fill="{color}"/>',
                     "hollow": f'<circle cx="{x + 7}" cy="{y}" r="3.2" fill="none" stroke="{color}" stroke-width="1.4"/>',
                     "diamond": f'<path d="M{x + 7},{y - 4}L{x + 11},{y}L{x + 7},{y + 4}L{x + 3},{y}Z" fill="{color}"/>',
+                    "square": f'<rect x="{x + 4}" y="{y - 3}" width="6" height="6" fill="none" stroke="{color}" stroke-width="1.4"/>',
                     "tri": f'<path d="M{x + 7},{y - 4}L{x + 11},{y + 3.5}L{x + 3},{y + 3.5}Z" fill="{color}"/>',
                     "bar": f'<rect x="{x + 2}" y="{y - 5}" width="10" height="10" fill="{color}" opacity=".35"/>'}[kind]
             items.append(f'{mark}<text class="lg" x="{x + 18}" y="{y + 3.5}">{esc(lab)}</text>')
@@ -187,6 +194,17 @@ def _calibration(as_of: dt.date, part: str = "eci") -> dict | None:
         return None
     fitted = cal["rli"].get("fitted", "9999") if part == "rli" else cal.get("fitted", "9999")
     return cal if str(as_of) >= fitted else None
+
+
+def _metr2_models(as_of: dt.date) -> list[dict]:
+    import csv
+    if str(as_of) < METR2_PUBLISHED:
+        return []
+    try:
+        with open(METR2_MODELS, encoding="utf-8") as f:
+            return list(csv.DictReader(f))
+    except OSError:
+        return []
 
 
 def _aisi_models(as_of: dt.date) -> list[dict]:
@@ -252,6 +270,7 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
     bl = _calibrated(db, "horizon-80-blended")
     metr = _series(db, "metr-80-horizon-by-release", 1 / 60)
     swm = _series(db, "swe-marathon-h80-by-release")
+    metr2 = _series(db, "metr-th2v-h80-by-release")
     aisi = _series(db, "aisi-cyber-h80-by-release")
     eci = {d: v for d, v, _ in _series(db, "eci-frontier-by-release")}
     rli = {d: v for d, v, _ in _series(db, "rli-automation-by-release")}
@@ -319,6 +338,9 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
               + (f" ({names})" if names else ""), r=2.6)
     for d, v, n in metr:
         p.dot(_year(d), v, C_METR, f"{d}: {_model(n)}, METR measured {hours(v)}", r=3, hollow=True)
+    for d, v, n in metr2:
+        p.dot(_year(d), v, C_METR, f"{d}: {_model(n)}, METR measured on its harder 2026 suite {hours(v)}",
+              shape="square", r=2.6, hollow=True)
     for d, v, n in swm:
         p.dot(_year(d), v, C_SWM, f"{d}: {_model(n)}, SWE-Marathon measured {hours(v)}", shape="diamond")
     for d, v, n in aisi:
@@ -330,8 +352,9 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
                  [(C_BL, "line", f"the KPI (blend){tag(pace(bl, w0))}"),
                   (C_SW, "line", f"software, from ECI{tag(pace(sw, w0))}"),
                   (C_RW, "line", f"remote work, from RLI{tag(pace(rw, w0))}"),
-                  (C_METR, "hollow", "METR measured")]
+                  (C_METR, "hollow", "METR measured, original suite")]
                  + ([(C_METR, "dash", f"METR's trend since {mfit[2]:%b %Y}: {_mo(mfit)}")] if mfit else [])
+                 + ([(C_METR, "square", "METR measured, 2026 suite")] if metr2 else [])
                  + [
                   (C_SWM, "diamond", "SWE-Marathon measured, best model"),
                   (C_AISI, "tri", "UK AISI cyber (level not comparable)")],
@@ -372,6 +395,11 @@ def eci_calibration(db, as_of: dt.date) -> str:
         p.dot(q["eci"], q["metr_p80_min"] / 60, C_METR,
               f"{q['eci_model']} ({q['release']}): ECI {q['eci']:.2f}, METR measured {hours(q['metr_p80_min'] / 60)}; "
               f"the line says {hours(conv(q['eci']))}", hollow=True)
+    m2 = [r for r in _metr2_models(as_of) if r["eci"]]
+    for r in m2:
+        v = float(r["metr_th2v_h80_h"])
+        p.dot(float(r["eci"]), v, C_METR, f"{r['model']}: ECI {r['eci']}, METR measured {hours(v)} on its harder 2026 "
+              f"suite; the line says {hours(conv(float(r['eci'])))}", shape="square", r=2.6, hollow=True)
     for r in _aisi_models(as_of):
         if r["eci"]:
             v = float(r["aisi_cyber_h80_h"])
@@ -384,9 +412,11 @@ def eci_calibration(db, as_of: dt.date) -> str:
         p.add(f'<text class="ann" x="{p.X(e) - 6:.1f}" y="{p.Y(v) - 8:.1f}" text-anchor="end">{esc(_model(n))}: '
               f'{esc(hours(v))}</text>')
     return p.svg("Converting ECI to a METR-equivalent 80% horizon: the calibration fit",
-                 [(C_METR, "hollow", f"METR measured ({len(pairs)} models Epoch also scored)"),
+                 [(C_METR, "hollow", f"METR measured, original suite ({len(pairs)} models: the fit)"),
                   (C_SW, "line", f"the fit: ×2 every {1 / b:.1f} ECI points"),
-                  (C_SW, "bar", f"±{sd:.1f} doublings (typical miss)"), (C_SW, "dot", "today's frontier"),
+                  (C_SW, "bar", f"±{sd:.1f} doublings (typical miss)"), (C_SW, "dot", "today's frontier")]
+                 + ([(C_METR, "square", f"METR's 2026 suite ({len(m2)} models, not in the fit)")] if m2 else [])
+                 + [
                   (C_AISI, "tri", "UK AISI cyber, models with an ECI score (compare the slope, not the level)")],
                  ylabel="80% horizon (human hours, log scale)")
 
