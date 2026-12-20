@@ -62,7 +62,7 @@ endeavors:
 
                 - **Software:** the best model's score on the [Epoch Capabilities
                   Index](https://epoch.ai/eci) (ECI, one capability score from dozens of benchmarks),
-                  turned into hours by a line fitted on METR's measurements of software tasks: every +4.8
+                  turned into hours by a line fitted on METR's measurements of software tasks: every +4.9
                   ECI points doubles the hours.
                 - **Remote work:** the share of real paid freelance projects the best model completes on
                   the [Remote Labor Index](https://remotelabor.ai/) (RLI), turned into the horizon that
@@ -76,11 +76,11 @@ endeavors:
 
                 Why not measure hours directly? [METR](https://metr.org/time-horizons/) does, but only now and
                 then (its latest results came months after the models they cover); the two indices update
-                within weeks of each release.
-                METR's measurements serve as checks instead: the hollow dots (its original suite) are
-                what the software line was fitted on; the hollow squares (its harder 2026 suite) were
-                not, and land close to the line too. METR's measurements have doubled about every 3.4
-                months since May 2024 (dashed line), and the software line keeps that pace.
+                within weeks of each release. So METR's measurements set the conversion instead: the
+                software line is fitted on both its original suite (hollow dots) and its harder 2026
+                suite (hollow squares); today's best model scores about one doubling beyond the newest
+                of them. METR's measurements have doubled about every 3.4 months since May 2024
+                (dashed line), and the software line keeps that pace.
               chart: task-horizon-timeline
             - title: "Software: from ECI score to hours"
               fold: true
@@ -93,21 +93,23 @@ endeavors:
                 horizons and RLI (the KPI's other half); refitting it without them (on the earlier method)
                 moved no model by more than 0.22 points, a twentieth of a doubling.
 
-                **The conversion** is a straight-line fit on the 20 models that both METR and Epoch scored
-                (chart): each **+4.8 ECI points doubles METR's 80% horizon**, i.e. log₂(horizon in minutes) =
-                −26.13 + 0.2082 × ECI. ECI 150 → 34 min, 160 → 2.4 h, 174.9 (today's frontier) → 21 h. The fit is tight
-                (R² 0.97), and a single model typically lands within half a doubling of the line (the band).
-                Its weak point: today's frontier
-                is ~17 ECI points (about three and a half doublings) beyond the highest-scoring model of that sample,
-                so the line is extrapolated. METR's 2026 suite (the squares), which the line was not fitted
-                on, checks it up to ECI 168, 7 points short of today's frontier: those models rise at the
-                line's rate and sit on average about a tenth of a doubling below it (details in the
-                cross-checks below). The line was refitted in November 2026, when Epoch moved
-                ECI to a new (Bayesian) method: current models moved by less than a point, but the 2023–24 models
-                dropped by up to 4 points, which flattened the line; at today's frontier it reads about a
-                quarter lower than the earlier line did (21 h, not 28 h). Up to March 2026 (the newest model
-                the line was fitted on) the software line matches METR's pace by construction; since then the
-                match means ECI has kept climbing at the same rate.
+                **The conversion** is a straight line fitted on all of METR's measurements of models
+                Epoch also scored (chart): 20 models on its original suite and 15 on its harder 2026
+                suite. Each **+4.9 ECI points doubles METR's 80% horizon**, i.e. log₂(horizon in
+                minutes) = −25.72 + 0.2054 × ECI. ECI 150 → 34 min, 160 → 2.4 h, 174.7 (today's
+                frontier) → 19 h. The fit gives both suites one rate and lets the newer one sit lower,
+                which it does only slightly (0.08 doublings, about 5%). The hours follow the original
+                suite, because METR timed people on its tasks; the 2026 suite's task lengths are mostly
+                METR's estimates. The fit is tight (R² 0.98), and a single model typically lands within
+                half a doubling of the line (the band). Its weak point: METR's measurements reach ECI
+                169, about 6 points (just over one doubling) short of today's frontier, so the last
+                stretch is extrapolated; METR's next update will check it.
+
+                **Earlier versions:** in November 2026 Epoch moved ECI to a new (Bayesian) method that
+                lowered the 2023–24 models by up to 4 points, which flattened the line (27 h → 20 h at
+                today's frontier). Adding METR's 2026 suite in December 2026 moved it to 19 h. Up to
+                September 2026 (the newest models METR measured) the software line matches METR's pace by
+                construction; since then the match means ECI has kept climbing at the same rate.
               chart: eci-calibration
               metrics: [horizon-80-software-eci-v2, eci-frontier-by-release]
             - title: "Remote work: from RLI completion rate to hours"
@@ -158,28 +160,20 @@ endeavors:
                   tasks (4–400 h), so it measures 80% horizons directly. The *check* tile compares the horizon
                   SWE-Marathon measures with the one the ECI line gives the same model: log₂(measured ÷
                   converted), averaged over the models within 5 ECI points of the frontier. 0 means they agree,
-                  +1 that the measured horizon is twice the converted one, −1 half. In November 2026 it was
-                  about −0.2 across four frontier models (single models scatter about ±1 doubling), after
+                  +1 that the measured horizon is twice the converted one, −1 half. It is now the only check on models the line was not fitted on. In November 2026 it was about −0.2 across four frontier models
+                  (single models scatter about ±1 doubling), after
                   +2.1 in May 2026 on one model alone; none of the models it has measured is within 5 ECI
                   points of today's frontier. The diamonds in the first chart are SWE-Marathon's best model each time, some without an
                   ECI score, so they sit above that average. With a few tasks almost always solved and many
                   almost never, it is too coarse to track the pace.
-                - **[METR check, 2026 suite](https://metr.org/blog/2026-11-20-q4-2026-capability-update/):**
-                  the same comparison for the 15 models in METR's November 2026 update, measured on its
-                  original tasks plus the automatically scored ones among its harder new tasks. The line was
-                  not fitted on these measurements, and 8 of the models score above its highest-scoring one,
-                  so this is the out-of-sample check. Across all 15, their horizons double every 4.9 ECI
-                  points, against the line's 4.8 (the 8 above its highest-scoring model alone: every 4.4, give
-                  or take half a point), and the frontier average has stayed within a fifth of a doubling of the line since
-                  June 2026 (−0.03 in September and October, −0.13 in November). It has no value for
-                  December: today's frontier is more than 5 ECI points above METR's models, so the check
-                  resumes with METR's next update. It confirms the line's rate more firmly than its level, for
-                  two reasons: the human times of the new tasks are mostly METR's estimates, not measured; and
-                  on the original tasks alone, METR's new fits give the same models horizons about half a
-                  doubling longer than the figures the line was fitted on.
-                - **METR check, original suite:** the same comparison for the models the line was fitted on
-                  (in-sample). It ends in May 2026 at −1.0 (METR's last model has no ECI score): by then only
-                  GPT-5.4 was still near the frontier, and METR measured it at half what the line gives it.
+                - **METR checks:** the same comparison for METR's own measurements. The line is fitted on
+                  them, so these show how well it fits METR, not whether it holds for newer models. On METR's
+                  [2026 suite](https://metr.org/blog/2026-11-20-q4-2026-capability-update/) the frontier average
+                  has stayed within a fifth of a doubling of the line since April 2026 (0.0 in September and October, −0.2 in November; 0.08 of any shortfall is that suite's
+                  own offset); on its original suite it ends in March 2026 at −0.35. The 2026-suite
+                  check has no value for December: today's frontier is more than 5 ECI points above
+                  METR's models. METR's next update will test that extrapolated stretch, before the line
+                  is refitted on it.
                 - **[Terminal-Bench 4.1](https://www.tbench.ai/leaderboard/terminal-bench/4.1)** (long
                   command-line tasks, not part of ECI): a horizon needs agents to fail more often on the tasks
                   that take human experts longer, and here they do not, so it gives no horizon to compare with
@@ -203,17 +197,15 @@ endeavors:
                 scaffold, which lowers success on purpose (AISI: uncapped horizons "would be significantly
                 higher"); the tasks are narrow cyber skills, not METR's software suite; and the newest models
                 saturate the suite (its longest task is 12 h, only six are 8 h or longer). Against the ECI line
-                its horizons sit about 0.8 doublings lower on average (from −1.8 to 0 by model). So it cannot
-                be pooled into the software calibration: that would mix two scales of hours.
+                its horizons sit about 0.8 doublings lower on average (from −1.8 to 0 by model). So, unlike METR's 2026 suite, it stays out of the calibration.
 
                 **What it can check is the slope**, the part the frontier extrapolation rests on. Across the 8
                 models that also have an ECI score (the triangles in the ECI chart; Mythos Preview, the 4.8 h in
                 the tile below, has none), AISI's horizons **double every 4.7 ECI points**, against the
-                conversion's 4.8. But that leans on GPT-5.5, which AISI calls highly uncertain; without it, every
-                6.0 points (about 20% flatter), and no model beyond the calibration range is left. So: compatible
-                with the conversion's slope, too uncertain to validate its extrapolation. If only the slope
-                beyond the calibration range were that flatter one, today's software horizon would be about
-                1.7× too high, more than the half-doubling a single model typically misses the line by.
+                conversion's 4.9. But that leans on GPT-5.5, which AISI calls highly uncertain; without it, every
+                6.0 points (about 20% flatter). So: compatible with the conversion's slope, too uncertain to confirm it. If only the slope beyond METR's measurements were that flatter one, today's
+                software horizon would be about
+                1.2× too high, within the half-doubling a single model typically misses the line by.
               metrics: [aisi-cyber-h80-by-release]
         milestones:
           - slug: the-linux-kernel-patch

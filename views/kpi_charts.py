@@ -26,9 +26,6 @@ CALIBRATION_JSON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 # the figure in audit 2026-10-18-aisi-cyber, which documents and verifies it; this copy carries the
 # models' Bayesian ECI (2026-11-05), the scale of the second calibration the chart draws
 AISI_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-11-06-eci-bayesian", "aisi_models.csv")
-# every model of METR's 2026-suite fits (the ledger series holds only the frontier steps), with its ECI
-METR2_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-12-16-task-horizon-refit", "metr2_models.csv")
-METR2_RECORDED = "2026-12-16"   # the file and its ECI values date from then (its ledger series too)
 SEC = "robots-software"
 # series colours (also in the legends); METR measured = ink
 C_SW, C_RW, C_BL, C_METR, C_SWM, C_AISI = "#2563eb", "#d97706", "#7c3aed", "currentColor", "#0d9488", "#dc2626"
@@ -196,17 +193,6 @@ def _calibration(as_of: dt.date, part: str = "eci") -> dict | None:
     return cal if str(as_of) >= fitted else None
 
 
-def _metr2_models(as_of: dt.date) -> list[dict]:
-    import csv
-    if str(as_of) < METR2_RECORDED:
-        return []
-    try:
-        with open(METR2_MODELS, encoding="utf-8") as f:
-            return list(csv.DictReader(f))
-    except OSError:
-        return []
-
-
 def _aisi_models(as_of: dt.date) -> list[dict]:
     import csv
     try:
@@ -371,8 +357,8 @@ def eci_calibration(db, as_of: dt.date) -> str:
         return ""
     a, b = cal["eci_cal"]["p80"]["a"], cal["eci_cal"]["p80"]["b"]
     sd = cal["refit"]["p80"]["resid_sd"]
-    pairs = cal["pairs"]
-    lo_e, top_e = min(q["eci"] for q in pairs), max(q["eci"] for q in pairs)
+    pairs, m2 = cal["pairs"], cal.get("metr2") or []   # METR's TH1.1 file and its 2026 suite: the joint fit
+    lo_e, top_e = min(q["eci"] for q in pairs + m2), max(q["eci"] for q in pairs + m2)
     front = max(((eci[d], v, n) for d, v, n in sw if d in eci), default=None)
     hi_e = max(top_e, front[0] if front else top_e) + 2
     conv = lambda e: 2 ** (a + b * e) / 60  # hours
@@ -395,11 +381,10 @@ def eci_calibration(db, as_of: dt.date) -> str:
         p.dot(q["eci"], q["metr_p80_min"] / 60, C_METR,
               f"{q['eci_model']} ({q['release']}): ECI {q['eci']:.2f}, METR measured {hours(q['metr_p80_min'] / 60)}; "
               f"the line says {hours(conv(q['eci']))}", hollow=True)
-    m2 = [r for r in _metr2_models(as_of) if r["eci"]]
     for r in m2:
-        v = float(r["metr_th2v_h80_h"])
-        p.dot(float(r["eci"]), v, C_METR, f"{r['model']}: ECI {r['eci']}, METR measured {hours(v)} on its harder 2026 "
-              f"suite; the line says {hours(conv(float(r['eci'])))}", shape="square", r=2.6, hollow=True)
+        v = r["metr2_p80_min"] / 60
+        p.dot(r["eci"], v, C_METR, f"{r['model']} ({r['release']}): ECI {r['eci']:.2f}, METR measured {hours(v)} on its "
+              f"harder 2026 suite; the line says {hours(conv(r['eci']))}", shape="square", r=2.6, hollow=True)
     for r in _aisi_models(as_of):
         if r["eci"]:
             v = float(r["aisi_cyber_h80_h"])
@@ -412,10 +397,10 @@ def eci_calibration(db, as_of: dt.date) -> str:
         p.add(f'<text class="ann" x="{p.X(e) - 6:.1f}" y="{p.Y(v) - 8:.1f}" text-anchor="end">{esc(_model(n))}: '
               f'{esc(hours(v))}</text>')
     return p.svg("Converting ECI to a METR-equivalent 80% horizon: the calibration fit",
-                 [(C_METR, "hollow", f"METR measured, original suite ({len(pairs)} models: the fit)"),
-                  (C_SW, "line", f"the fit: ×2 every {1 / b:.1f} ECI points"),
+                 [(C_METR, "hollow", f"METR measured, original suite ({len(pairs)} models)"),
+                  (C_SW, "line", f"the fit (both METR suites): ×2 every {1 / b:.1f} ECI points"),
                   (C_SW, "bar", f"±{sd:.1f} doublings (typical miss)"), (C_SW, "dot", "today's frontier")]
-                 + ([(C_METR, "square", f"METR's 2026 suite ({len(m2)} models, measured anew: not fitted on)")] if m2 else [])
+                 + ([(C_METR, "square", f"METR measured, 2026 suite ({len(m2)} models)")] if m2 else [])
                  + [
                   (C_AISI, "tri", "UK AISI cyber, models with an ECI score (compare the slope, not the level)")],
                  ylabel="80% horizon (human hours, log scale)")

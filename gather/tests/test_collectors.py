@@ -213,22 +213,24 @@ case("metr: YYYY-MM ledger dates of the metric are re-stated as of the month end
      [("metr-80-horizon-by-release", "2024-04")]["value"] == "0.93")
 
 # --- robots-software (Epoch ECI + RLI -> task horizons) ---------------------------------
-# fixtures: benchmark_data.zip = ECI rows of Epoch's 2026-11-05 zip (the first Bayesian ECI: the 20
-# calibration models and a few later ones, plus one score-less row) and RLI rows of its 2026-10-15
-# zip; eci-calibration/ = METR's full final TH1.1 file.
+# fixtures: benchmark_data.zip = ECI rows of Epoch's 2026-12-20 zip (the 20 TH1.1 calibration models,
+# the 2026-suite models and a few others, plus one score-less row) and RLI rows of its 2026-10-15 zip;
+# eci-calibration/ = METR's full final TH1.1 file; 38489df50654d5c6.json = METR's 2026-suite fits.
 rs = robots_software
 epoch = rs.epoch_members(common.fetch_bytes(rs.EPOCH_URL, FIX))
 eci_ms = rs.eci_models(epoch[rs.ECI_MEMBER])
 _, full_metr = rs.models(common.fetch(rs.URL, os.path.join(FIX, "eci-calibration")))
-cals = {q: rs.calibrate(full_metr, eci_ms, q) for q in rs.ECI_CAL}
-case("eci: the frozen calibrations are the OLS fits over all 20 METR/ECI pairs, per success level (provenance)",
-     all(c["n"] == 20 and abs(c["a"] - rs.ECI_CAL[q][0]) < 1e-6 and abs(c["b"] - rs.ECI_CAL[q][1]) < 1e-6
+fix_m2 = rs.metr2_fits(fixture(os.path.basename(rs.METR2_URL)))
+cals = {q: rs.calibrate(full_metr, eci_ms, q, fix_m2) for q in rs.ECI_CAL}
+case("eci: the frozen calibrations are the joint fits over the 20 TH1.1 pairs and the 15 2026-suite models, "
+     "per success level (provenance)",
+     all(c["n"] == 20 and c["n_metr2"] == 15 and abs(c["a"] - rs.ECI_CAL[q][0]) < 1e-6 and abs(c["b"] - rs.ECI_CAL[q][1]) < 1e-6
          for q, c in cals.items()))
 with open(rs.CALIBRATION_JSON, encoding="utf-8") as f:
     cj = json.load(f)
 case("the dashboard's calibration file matches the frozen conversions (rewrite it: --calibrate --write)",
      {q: (v["a"], v["b"]) for q, v in cj["eci_cal"].items()} == rs.ECI_CAL and cj["rli"]["beta"] == rs.BETA
-     and cj["rli"]["hist"] == rs.RLI_HIST and len(cj["pairs"]) == 20
+     and cj["rli"]["hist"] == rs.RLI_HIST and len(cj["pairs"]) == 20 and len(cj["metr2"]) == 15
      and all(abs(cj["refit"][q]["b"] - rs.ECI_CAL[q][1]) < 1e-6 for q in rs.ECI_CAL))
 sys.path.insert(0, os.path.join(os.path.dirname(GATHER), "views"))
 import kpi_charts  # noqa: E402
@@ -329,9 +331,12 @@ case("gap: monthly mean of log2(measured / converted) over models within 5 ECI p
      list(gm) == ["2026-02", "2026-03", "2026-04", "2026-05"] and abs(gm["2026-02"][0] - 1) < 1e-9
      and abs(gm["2026-03"][0] + 1) < 1e-9 and [p[0] for p in gm["2026-03"][1]] == ["b"]
      and abs(gm["2026-05"][0] + 1) < 1e-9)
-with tempfile.TemporaryDirectory() as tmp:
-    case("gap: a held month that no frontier model covers any more fails loudly (a stale gap could fake the tripwire)",
-         raises_exit(rs.collect, epoch_variant(tmp), TODAY, "x", [{"metric": rs.GAP_METR, "obs": "2026-09"}]))
+with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as tmp2:
+    held = {"metric": rs.GAP_METR, "obs": "2026-09", "value": "-1.00"}
+    case("gap: a held month that no frontier model covers any more fails loudly (a stale gap could fake the tripwire), "
+         "unless its value was withdrawn",
+         raises_exit(rs.collect, epoch_variant(tmp), TODAY, "x", [held])
+         and not raises_exit(rs.collect, epoch_variant(tmp2), TODAY, "x", [held, dict(held, verification="withdrawn")]))
 case("gap: a month whose frontier left every measured model behind has no row",
      "2026-05" not in rs.gap_months([("a", "2026-02-01", 150.0, 1.0)], eci_pts, dt.date(2026, 5, 15))
      and rs.gap_months([], eci_pts, dt.date(2026, 5, 15)) == {})

@@ -28,17 +28,17 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       non-commercial use: consider asking data@manifold.markets.
 
 - [ ] **Task horizons at the frontier are measured only now and then** (2026-10-18; updated
-      2026-12-16): METR's 2026 suite (2026-11-20, quarterly, months after the models it covers) now
-      checks the KPI's ECI line out of sample (horizon-80-gap-metr-th2-v2, -0.03 to -0.13 doublings at
-      the frontier; data ledger/audits/2026-12-16-task-horizon-refit), so the task-horizon tripwire has a
-      second frontier series until METR's models fall behind (METR's TH1.1 gap shares models and tasks
-      with it, but ended 2026-05). Each METR update is a manual step: a new figure
-      URL in robots_software.py METR2_URL (check the chart name and model names, METR2_ECI_NAMES).
-      SWE-Marathon cannot resolve the frontier (its 80% horizon sits near 10 h for every frontier
-      model); no other benchmark fills in (~25 scouted 2026-10-18, each verdict in data
-      ledger/audits/2026-10-18-horizon-sources: read it before scouting again). A continuous source
-      would still be our own time-tagged benchmark: pass/fail tasks with measured human hours from
-      ~1 h to weeks, run on frontier models as they ship, per-trial results public.
+      2026-12-20): METR's 2026 suite (2026-11-20, quarterly, months after the models it covers) is now
+      in the KPI's ECI calibration (the joint fit, owner 2026-12-20; data
+      ledger/audits/2026-12-20-joint-calibration). Each METR update is a manual, reviewed step: point
+      robots_software.py METR2_URL at the new figure data (check the chart and model names,
+      METR2_ECI_NAMES), read its gap against the current line first (the out-of-sample check), then
+      refit (--calibrate, ECI_CAL, --write) and re-collect: the -v2 series are re-stated in place.
+      Between updates only SWE-Marathon checks models the line was not fitted on, and it cannot resolve
+      the frontier (its 80% horizon sits near 10 h for every frontier model); no other benchmark fills
+      in (~25 scouted 2026-10-18, each verdict in data ledger/audits/2026-10-18-horizon-sources: read it
+      before scouting again). A continuous source would still be our own time-tagged benchmark:
+      pass/fail tasks with measured human hours from ~1 h to weeks, run on frontier models as they ship.
 - [ ] **GDPx as an ECI-independent cross-check** (2026-11-06): SemiAnalysis's GDPx v1.0 (206 agentic
       tasks, 11 domains, best model 12%) ranks the 17 models it shares with ECI almost as ECI does
       (Spearman 0.92, 0.98 without its safety-classifier domains; data

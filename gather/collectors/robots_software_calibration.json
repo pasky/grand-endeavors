@@ -1,42 +1,46 @@
 {
- "about": "robots-software horizon conversions (robots_software.py): the frozen ECI -> METR calibration (fitted on that date) with its pairs (METR TH1.1 x Epoch ECI, the ECI values as of pairs_vintage; refit = their fit, which must equal the frozen one), and the RLI conversion's inputs. Written by --calibrate --write; the dashboard draws the conversion charts from it.",
- "fitted": "2026-11-06",
- "pairs_vintage": "2026-11-06",
+ "about": "robots-software horizon conversions (robots_software.py): the frozen ECI -> METR calibration (fitted on that date: METR's TH1.1 file and its 2026 suite, one slope, a level per suite, the TH1.1 level used) with its points (the ECI values as of pairs_vintage; refit = their fit, which must equal the frozen one), and the RLI conversion's inputs. Written by --calibrate --write; the dashboard draws the conversion charts from it.",
+ "fitted": "2026-12-20",
+ "pairs_vintage": "2026-12-20",
  "eci_cal": {
   "p50": {
-   "a": -24.130195,
-   "b": 0.211192
+   "a": -23.698651,
+   "b": 0.208191
   },
   "p80": {
-   "a": -26.127306,
-   "b": 0.208222
+   "a": -25.720079,
+   "b": 0.205392
   }
  },
  "refit": {
   "p50": {
    "n": 20,
-   "a": -24.130194573950625,
-   "b": 0.21119241330024494,
-   "eci_per_doubling": 4.735018575588389,
-   "resid_sd": 0.3940570807399894,
-   "r2": 0.9781636931403992,
-   "top_eci": 157.82
+   "n_metr2": 15,
+   "a": -23.698650927331414,
+   "b": 0.20819076418590488,
+   "offset": -0.14598552313248092,
+   "eci_per_doubling": 4.803287042584874,
+   "resid_sd": 0.3980053040418581,
+   "r2": 0.9824988040755966,
+   "top_eci": 169.14
   },
   "p80": {
    "n": 20,
-   "a": -26.12730574410362,
-   "b": 0.2082219234132017,
-   "eci_per_doubling": 4.802568257981032,
-   "resid_sd": 0.45122430746404074,
-   "r2": 0.9707683271894857,
-   "top_eci": 157.82
+   "n_metr2": 15,
+   "a": -25.720078882406312,
+   "b": 0.205391946471984,
+   "offset": -0.07759148379676617,
+   "eci_per_doubling": 4.868740070762232,
+   "resid_sd": 0.4212599161880612,
+   "r2": 0.980166348560288,
+   "top_eci": 169.14
   }
  },
  "pairs": [
   {
    "metr_id": "gpt_4",
    "eci_model": "GPT-4 (Mar 2023)",
-   "eci": 121.87,
+   "eci": 121.57,
    "release": "2023-03-14",
    "metr_p80_min": 0.889561,
    "metr_p50_min": 3.987428
@@ -44,7 +48,7 @@
   {
    "metr_id": "gpt_4_1106_inspect",
    "eci_model": "GPT-4 Turbo (Nov 2023)",
-   "eci": 124.85,
+   "eci": 124.84,
    "release": "2023-11-06",
    "metr_p80_min": 0.783032,
    "metr_p50_min": 4.044959
@@ -52,7 +56,7 @@
   {
    "metr_id": "claude_3_opus_inspect",
    "eci_model": "Claude 3 Opus",
-   "eci": 125.63,
+   "eci": 125.68,
    "release": "2024-03-04",
    "metr_p80_min": 0.638973,
    "metr_p50_min": 3.952262
@@ -60,7 +64,7 @@
   {
    "metr_id": "gpt_4_turbo_inspect",
    "eci_model": "GPT-4 Turbo (Apr 2024)",
-   "eci": 125.84,
+   "eci": 125.9,
    "release": "2024-04-09",
    "metr_p80_min": 0.927933,
    "metr_p50_min": 3.732787
@@ -68,7 +72,7 @@
   {
    "metr_id": "gpt_4o_inspect",
    "eci_model": "GPT-4o (May 2024)",
-   "eci": 128.23,
+   "eci": 128.13,
    "release": "2024-05-13",
    "metr_p80_min": 1.267009,
    "metr_p50_min": 6.991195
@@ -84,7 +88,7 @@
   {
    "metr_id": "claude_3_5_sonnet_20241022_inspect",
    "eci_model": "Claude 3.5 Sonnet (October 2024)",
-   "eci": 133.42,
+   "eci": 133.2,
    "release": "2024-10-22",
    "metr_p80_min": 2.595677,
    "metr_p50_min": 20.522872
@@ -92,7 +96,7 @@
   {
    "metr_id": "o1_preview",
    "eci_model": "o1-preview",
-   "eci": 133.86,
+   "eci": 133.53,
    "release": "2024-09-12",
    "metr_p80_min": 4.420545,
    "metr_p50_min": 20.326586
@@ -100,7 +104,7 @@
   {
    "metr_id": "claude_3_7_sonnet_inspect",
    "eci_model": "Claude 3.7 Sonnet",
-   "eci": 140.99,
+   "eci": 141.08,
    "release": "2025-02-24",
    "metr_p80_min": 12.09179,
    "metr_p50_min": 60.388937
@@ -108,7 +112,7 @@
   {
    "metr_id": "o1_inspect",
    "eci_model": "o1",
-   "eci": 141.16,
+   "eci": 141.27,
    "release": "2024-12-05",
    "metr_p80_min": 7.090121,
    "metr_p50_min": 38.831588
@@ -116,7 +120,7 @@
   {
    "metr_id": "claude_4_opus_inspect",
    "eci_model": "Claude Opus 4",
-   "eci": 142.83,
+   "eci": 142.8,
    "release": "2025-05-22",
    "metr_p80_min": 20.429752,
    "metr_p50_min": 100.366123
@@ -124,7 +128,7 @@
   {
    "metr_id": "claude_4_1_opus_inspect",
    "eci_model": "Claude Opus 4.1",
-   "eci": 144.74,
+   "eci": 144.63,
    "release": "2025-08-05",
    "metr_p80_min": 23.455761,
    "metr_p50_min": 100.472004
@@ -132,7 +136,7 @@
   {
    "metr_id": "o3_inspect",
    "eci_model": "o3",
-   "eci": 146.99,
+   "eci": 147.01,
    "release": "2025-04-16",
    "metr_p80_min": 29.981603,
    "metr_p50_min": 119.732634
@@ -148,7 +152,7 @@
   {
    "metr_id": "claude_opus_4_5_inspect",
    "eci_model": "Claude Opus 4.5",
-   "eci": 151.82,
+   "eci": 151.67,
    "release": "2025-11-24",
    "metr_p80_min": 49.430584,
    "metr_p50_min": 292.994594
@@ -156,7 +160,7 @@
   {
    "metr_id": "gemini_3_pro",
    "eci_model": "Gemini 3 Pro",
-   "eci": 152.88,
+   "eci": 152.98,
    "release": "2025-11-18",
    "metr_p80_min": 54.142849,
    "metr_p50_min": 224.325884
@@ -164,26 +168,26 @@
   {
    "metr_id": "gpt_5_2",
    "eci_model": "GPT-5.2",
-   "eci": 154.42,
+   "eci": 154.52,
    "release": "2025-12-11",
    "metr_p80_min": 66.002649,
    "metr_p50_min": 352.249302
   },
   {
-   "metr_id": "gemini_3_1_pro",
-   "eci_model": "Gemini 3.1 Pro",
-   "eci": 156.24,
-   "release": "2026-02-19",
-   "metr_p80_min": 89.801503,
-   "metr_p50_min": 384.147435
-  },
-  {
    "metr_id": "claude_opus_4_6_inspect",
    "eci_model": "Claude Opus 4.6",
-   "eci": 156.3,
+   "eci": 156.21,
    "release": "2026-02-05",
    "metr_p80_min": 69.874587,
    "metr_p50_min": 718.80683
+  },
+  {
+   "metr_id": "gemini_3_1_pro",
+   "eci_model": "Gemini 3.1 Pro",
+   "eci": 156.25,
+   "release": "2026-02-19",
+   "metr_p80_min": 89.801503,
+   "metr_p50_min": 384.147435
   },
   {
    "metr_id": "gpt_5_4",
@@ -192,6 +196,113 @@
    "release": "2026-03-05",
    "metr_p80_min": 53.877851,
    "metr_p50_min": 341.735276
+  }
+ ],
+ "metr2": [
+  {
+   "model": "GPT-4o",
+   "eci": 128.13,
+   "release": "2024-05-13",
+   "metr2_p80_min": 1.4393349023138817,
+   "metr2_p50_min": 7.719707836297884
+  },
+  {
+   "model": "o1",
+   "eci": 141.27,
+   "release": "2024-12-05",
+   "metr2_p80_min": 7.731550615208443,
+   "metr2_p50_min": 41.838893891244425
+  },
+  {
+   "model": "GPT-5",
+   "eci": 150.0,
+   "release": "2025-08-07",
+   "metr2_p80_min": 52.31395912520456,
+   "metr2_p50_min": 219.39406016609465
+  },
+  {
+   "model": "Claude Opus 4.5",
+   "eci": 151.67,
+   "release": "2025-11-24",
+   "metr2_p80_min": 65.82520019032856,
+   "metr2_p50_min": 324.05153384007724
+  },
+  {
+   "model": "Claude Opus 4.6",
+   "eci": 156.21,
+   "release": "2026-02-05",
+   "metr2_p80_min": 60.112134757894765,
+   "metr2_p50_min": 461.48718053038374
+  },
+  {
+   "model": "Claude Opus 4.7",
+   "eci": 157.37,
+   "release": "2026-04-16",
+   "metr2_p80_min": 93.38238372754772,
+   "metr2_p50_min": 529.6585409985113
+  },
+  {
+   "model": "GPT-5.4",
+   "eci": 157.82,
+   "release": "2026-03-05",
+   "metr2_p80_min": 68.91460711967332,
+   "metr2_p50_min": 338.8909326318143
+  },
+  {
+   "model": "Claude Opus 4.8",
+   "eci": 159.81,
+   "release": "2026-05-28",
+   "metr2_p80_min": 104.11147724942491,
+   "metr2_p50_min": 612.9650023140314
+  },
+  {
+   "model": "GPT-5.5",
+   "eci": 160.13,
+   "release": "2026-04-23",
+   "metr2_p80_min": 155.91004285363994,
+   "metr2_p50_min": 664.63119622173
+  },
+  {
+   "model": "GPT-5.6 Sol",
+   "eci": 163.03,
+   "release": "2026-07-09",
+   "metr2_p80_min": 170.25417813752688,
+   "metr2_p50_min": 761.672093644583
+  },
+  {
+   "model": "Claude Fable 5",
+   "eci": 164.02,
+   "release": "2026-06-09",
+   "metr2_p80_min": 214.5897047940078,
+   "metr2_p50_min": 812.946927489763
+  },
+  {
+   "model": "Claude Opus 5",
+   "eci": 164.4,
+   "release": "2026-07-24",
+   "metr2_p80_min": 281.94451557440425,
+   "metr2_p50_min": 1212.9055032929027
+  },
+  {
+   "model": "Claude Fable 5.1",
+   "eci": 166.36,
+   "release": "2026-09-01",
+   "metr2_p80_min": 417.361893771339,
+   "metr2_p50_min": 2038.3242199980943
+  },
+  {
+   "model": "Claude Opus 5.5",
+   "eci": 168.18,
+   "release": "2026-09-22",
+   "metr2_p80_min": 422.9330470400874,
+   "metr2_p50_min": 2905.450556651688
+  },
+  {
+   "model": "GPT-6 Astra",
+   "eci": 169.14,
+   "release": "2026-09-03",
+   "metr2_p80_min": 432.0858398784224,
+   "metr2_p50_min": 3501.85921587697
   }
  ],
  "rli": {
