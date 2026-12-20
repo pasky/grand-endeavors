@@ -50,31 +50,40 @@ endeavors:
         title: AI
         kpi: AI task horizon at 80% success (Human-hours; geometric mean of the software and remote-work horizons)
         kpi_about:
-          summary: "How the KPI is built: ECI, RLI, their conversions to hours, the cross-checks"
+          summary: "How the KPI is built"
           sections:
             - text: |-
-                **Task horizon** ([METR 2025](https://arxiv.org/abs/2503.14499)): the length of task, in the
-                hours a skilled human professional needs for it, that AI completes on its own at a given
-                success rate. We track the **80% horizon**: the task length at which the best released model
-                succeeds four times out of five. It grows as AI can be trusted with longer stretches of work,
-                which is what this endeavor's milestones need.
+                **Task horizon** ([METR 2025](https://arxiv.org/abs/2503.14499)): the length of task, in
+                hours of a skilled professional's work, that AI completes on its own four times out of
+                five (the "80% horizon"). METR defined it and measures it directly; the KPI estimates it
+                for the best released models.
 
-                METR measures horizons directly, but only now and then: its original series (the shaded span
-                below) ended with models released in April 2026, and its harder 2026 suite
-                (hollow squares) arrived in November 2026, months after the models it covers. The KPI is built
-                instead from two indices that are updated within weeks of each model's release, each converted into
-                METR-style hours: **software** from the Epoch Capabilities Index (ECI) and **remote work** from
-                the Remote Labor Index (RLI); the KPI is their geometric mean. The right-hand scales show the
-                raw index values that correspond to each height. METR's original measurements (hollow dots)
-                track the ECI line because the conversion was fitted on them; its 2026 suite, which the
-                conversion was not fitted on, lands close to the line too (see the cross-checks). Hover over any point for the model.
+                **How it is computed:**
 
-                **Pace:** the legend gives each solid line's doubling time since June 2025. METR's measurements
-                doubled about every 9 months until May 2024, then every 3.4 months (the dashed line). The
-                software line keeps that pace. Up to March 2026 (the newest model the conversion was fitted
-                on) the match is built in; since then it means ECI has kept climbing at the same rate.
+                - **Software:** the best model's score on the [Epoch Capabilities
+                  Index](https://epoch.ai/eci) (ECI, one capability score from dozens of benchmarks),
+                  turned into hours by a line fitted on METR's measurements of software tasks: every +4.8
+                  ECI points doubles the hours.
+                - **Remote work:** the share of real paid freelance projects the best model completes on
+                  the [Remote Labor Index](https://remotelabor.ai/) (RLI), turned into the horizon that
+                  would produce that share, given the projects' lengths and METR's finding of how fast
+                  success falls as tasks get longer.
+                - **The KPI** is the geometric mean of the two, √(software × remote work), so doubling
+                  either side raises the KPI by the same 1.4×.
+                - **Status:** green while the KPI doubles at least as fast in the later half of the
+                  period since June 2025 as in the earlier half; yellow if it clearly slows, red if it
+                  stalls.
+
+                Why not measure hours directly? [METR](https://metr.org/time-horizons/) does, but only now and
+                then (its latest results came months after the models they cover); the two indices update
+                within weeks of each release.
+                METR's measurements serve as checks instead: the hollow dots (its original suite) are
+                what the software line was fitted on; the hollow squares (its harder 2026 suite) were
+                not, and land close to the line too. METR's measurements have doubled about every 3.4
+                months since May 2024 (dashed line), and the software line keeps that pace.
               chart: task-horizon-timeline
-            - title: "Software: the Epoch Capabilities Index (ECI), converted to hours"
+            - title: "Software: from ECI score to hours"
+              fold: true
               text: |-
                 [ECI](https://epoch.ai/eci), by Epoch AI, merges dozens of benchmarks (coding, maths, science,
                 agentic tasks) into one capability score per model (anchored at Claude 3.5 Sonnet = 130,
@@ -96,10 +105,13 @@ endeavors:
                 cross-checks below). The line was refitted in November 2026, when Epoch moved
                 ECI to a new (Bayesian) method: current models moved by less than a point, but the 2023–24 models
                 dropped by up to 4 points, which flattened the line; at today's frontier it reads about a
-                quarter lower than the earlier line did (21 h, not 28 h).
+                quarter lower than the earlier line did (21 h, not 28 h). Up to March 2026 (the newest model
+                the line was fitted on) the software line matches METR's pace by construction; since then the
+                match means ECI has kept climbing at the same rate.
               chart: eci-calibration
               metrics: [horizon-80-software-eci-v2, eci-frontier-by-release]
-            - title: "Remote work: the Remote Labor Index (RLI), converted to hours"
+            - title: "Remote work: from RLI completion rate to hours"
+              fold: true
               text: |-
                 [RLI](https://remotelabor.ai/), by the Center for AI Safety and Scale AI
                 ([paper](https://arxiv.org/abs/2510.26787)), gives AI agents 240 real paid Upwork projects
@@ -120,12 +132,13 @@ endeavors:
                 one, and its pace is an estimate, not a measurement.
               chart: rli-conversion
               metrics: [horizon-80-remote-rli, rli-automation-by-release]
-            - title: The blend, and how the status is judged
+            - title: Combining the two, and how the status is judged
+              fold: true
               text: |-
                 The KPI is the **geometric mean**, √(software × remote work): the average on a log scale, so
-                each side counts equally in doublings. Each side takes the best released model in its own
+                doubling either side raises the KPI by the same 1.4×. Each side takes the best released model in its own
                 domain (they may be different models), so the blend is a composite of two estimates, not one
-                model's measured horizon. A doubling of either raises the KPI by √2; while both grow steadily,
+                model's measured horizon. While both grow steadily,
                 the KPI's doubling time is the harmonic mean of theirs (since June 2025: software 3.3 months,
                 remote work 2.4, the KPI 2.7). The gap between the sides (10–20× since June 2026, two benchmarks and two conversions apart) is roughly the gap between "AI can code it" and
                 "AI can do the job".
@@ -138,7 +151,8 @@ endeavors:
                 side only. The remote side's pace depends on the success curve we assume (see its section), but
                 a different curve would speed up or slow down both halves by about the same factor, so the
                 halves can still be compared.
-            - title: "Cross-checks: is the ECI conversion still right at the frontier?"
+            - title: "Cross-checks: does the software conversion hold for the newest models?"
+              fold: true
               text: |-
                 - **[SWE-Marathon](https://www.swe-marathon.org/)** runs METR's method on 20 long software
                   tasks (4–400 h), so it measures 80% horizons directly. The *check* tile compares the horizon
@@ -176,7 +190,8 @@ endeavors:
                   instead of 63%); 4.1's re-grading moved scores by under 3 points.
               metrics: [swe-marathon-h80-by-release, horizon-80-gap-swe-marathon-v2, metr-th2v-h80-by-release,
                         horizon-80-gap-metr-th2-v2, horizon-80-gap-metr-v2, terminal-bench-4-1-pass-by-release]
-            - title: "UK AISI's cyber time horizon: checks the conversion's slope (hours per ECI point), not its level"
+            - title: "Another check of the software conversion: UK AISI's cyber tasks"
+              fold: true
               text: |-
                 The [UK AI Security Institute](https://www.aisi.gov.uk/blog/how-fast-is-autonomous-ai-cyber-capability-advancing)
                 measures 80% horizons on its own capture-the-flag cyber tasks: doubling every 4.7 months since

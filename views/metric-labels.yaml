@@ -12,6 +12,19 @@ _inputs:
 # _levels: per metric, the short names of a ladder metric's rungs, lowest first (value 1, 2, ...):
 # its tile shows the reached rung's name and the whole ladder (the registry definition, the tile's
 # tooltip, has the full criteria).
+_sources:   # per metric: the reader pages its value comes from (a tile shows them instead of a data file)
+  horizon-80-blended-v2: {ECI: "https://epoch.ai/eci", RLI: "https://remotelabor.ai/"}
+  horizon-50-blended-v2: {ECI: "https://epoch.ai/eci", RLI: "https://remotelabor.ai/"}
+  horizon-80-remote-rli: {RLI: "https://remotelabor.ai/"}
+  horizon-50-remote-rli: {RLI: "https://remotelabor.ai/"}
+  rli-automation-by-release: {RLI: "https://remotelabor.ai/"}
+# data-file sources (exact URL, or a prefix ending in /) -> the page a reader should land on
+_source_pages:
+  https://epoch.ai/data/benchmark_data.zip: https://epoch.ai/eci
+  https://metr.org/assets/benchmark_results_1_1.yaml: https://metr.org/time-horizons/
+  https://metr.org/assets/images/q4-2026-capability-update/: https://metr.org/blog/2026-11-20-q4-2026-capability-update/
+  https://gml.noaa.gov/webdata/ccgg/trends/co2/: https://gml.noaa.gov/ccgg/trends/
+  https://ghoapi.azureedge.net/api/WHOSIS_000002: https://www.who.int/data/gho/data/indicators/indicator-details/GHO/gho-ghe-hale-healthy-life-expectancy-at-birth
 _levels:
   ai-paper-venue-tier-max: [Workshop, Conference main track or journal, Top field journal, Nature or Science]
 robots-software:

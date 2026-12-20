@@ -283,14 +283,14 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
     p = Plot(680, 330, _year(start), _year(end) + .05, 1 / 240, 40, ml=52, mr=86, mt=22)
     p.xticks([(y, str(y)) for y in range(start.year, end.year + 1)])
     p.yticks(_hour_ticks(p.y0, p.y1))
-    # the METR era: its measurements, then the gap after it stopped
+    # METR's original suite: its measurements (its 2026 suite is drawn as squares)
     if metr:
         a, b = p.X(_year(metr[0][0])), p.X(_year(metr[-1][0]))
         yb = p.h - p.mb - 6
         p.add(f'<rect class="era" x="{a:.1f}" y="{p.mt}" width="{b - a:.1f}" height="{p.h - p.mt - p.mb}"/>'
               f'<text class="ann" x="{a + 4:.1f}" y="{p.mt + 11}">models METR measured (by release date)</text>'
-              f'<text class="ann" x="{b + 4:.1f}" y="{yb - 11}">no METR</text>'
-              f'<text class="ann" x="{b + 4:.1f}" y="{yb}">data after</text>')
+              f'<text class="ann" x="{b + 4:.1f}" y="{yb - 11}">METR\'s original</text>'
+              f'<text class="ann" x="{b + 4:.1f}" y="{yb}">suite ends</text>')
     # right-hand axes: the raw indices, placed where the frozen conversions put them
     if cal:
         a_, b_ = cal["eci_cal"]["p80"]["a"], cal["eci_cal"]["p80"]["b"]
