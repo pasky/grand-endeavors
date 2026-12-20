@@ -1,0 +1,15 @@
+# Weekly re-assessment of whatever is stale, for the main checkout (~/projects/hai/grand-endeavors).
+# Setup and operations: DESIGN.md §4a. Started by grand-endeavors-reassess.timer.
+[Unit]
+Description=Grand Endeavors: re-assess stale KPIs, milestones and challenges, refresh the site, push the data repo
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+# ~/.bashrc gives the assess agents their API keys, pi and nvm's node (and uv's pyenv shims);
+# git pushes via gh auth
+ExecStart=/bin/bash -c '. "$$HOME/.bashrc"; exec /bin/sh "$$HOME/projects/hai/grand-endeavors/gather/reassess.sh"'
+# may wait up to LOCK_WAIT (3 h) for a running pipeline, then ~15 min of agents per stale section
+TimeoutStartSec=8h
+Nice=10

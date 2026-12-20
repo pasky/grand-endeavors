@@ -146,7 +146,7 @@ pi_run() {
 	rm -f "$pi_in"
 	cat "$pi_out"
 	# a provider-side false-positive refusal (intermittent; callers may retry, see assess.sh)
-	PI_BLOCKED=""; grep -q "This request was blocked" "$pi_out" && PI_BLOCKED=1
+	PI_BLOCKED=""; grep -q -e "This request was blocked" -e "The model refused to complete the request" "$pi_out" && PI_BLOCKED=1
 	rm -f "$pi_out"
 	guard_paths "$pre_head" "$pre_dirty" "$label" "$ao_dir"
 	# agents never commit (the pipeline does): even an in-scope commit would put gitignored

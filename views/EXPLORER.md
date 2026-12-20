@@ -58,8 +58,8 @@ phone the navigation becomes a strip on top).
   without `:has()` shows all panes one below another.
 - **Right, the news stream**: the 100 most recently *published* events across
   all endeavors, newest first, grouped by day, plus the **status changes**
-  (KPI/milestone status changed, or first assessed; a same-day flip back is
-  not a change) over the same span (all of them while the ledger has fewer
+  (KPI/milestone status changed; a first assessment is our bookkeeping, not
+  news, and a same-day flip back is not a change) over the same span (all of them while the ledger has fewer
   events). Only endeavors with a pane are included (a period page's frozen
   framework may lack some). An event links to its entry in the endeavor's
   event log, a status change to its target in the endeavor's pane. "Major only" keeps significance-3 events and status changes;
@@ -170,8 +170,9 @@ when open).
 
 Each event shows the claim, event date, kind (achievement, announcement,
 projection, setback, …), significance (●●○), when it was published, topic
-tags, source links and a verification badge (verified / corrected /
-**legacy**). It is listed under every topic it is tagged with. Lifecycle
+tags, source links and a verification badge only when it is not the normal
+checked state (verified / corrected / collector: no badge), i.e. **legacy**
+(see views/STYLE.md: badges mark exceptions). It is listed under every topic it is tagged with. Lifecycle
 links (`relates`: updates, follows up on, confirms, delays, retracts) show the
 linked event's date and claim and jump to its entry in the event log (to its
 corrected version if it was superseded; "since withdrawn" otherwise); a

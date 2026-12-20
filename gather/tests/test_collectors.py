@@ -303,22 +303,22 @@ with tempfile.TemporaryDirectory() as tmp:
     open(b2, "w", encoding="utf-8").write(text.replace("version:`v1.1`", "version:`v1.2`", 1))
     case("swe-marathon: another suite version fails loudly (new ids, not a silent redefinition)",
          raises_exit(rs.collect, tmp, TODAY, "x"))
-tk = sorted((o, r["value"]) for (m, o), r in by_key(mrow).items() if m == rs.TB4)
-case("terminal-bench: release-cohort frontier of the 4.0 resolution rate (any configuration), strictly increasing",
-     tk[0] == ("2026-05-28", "23.64") and tk[-1] == ("2026-09-22", "64.85") and len(tk) == 6
+tk = sorted((o, r["value"]) for (m, o), r in by_key(mrow).items() if m == rs.TB41)
+case("terminal-bench: release-cohort frontier of the 4.1 resolution rate (any configuration), strictly increasing",
+     tk[0] == ("2026-03-17", "1.82") and tk[-1] == ("2026-09-22", "65.76") and len(tk) == 7
      and all(float(a) < float(b) for (_, a), (_, b) in zip(tk, tk[1:])))
 with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(FIX, tmp, dirs_exist_ok=True)
-    p = os.path.join(tmp, "tbench", "4.0")
+    p = os.path.join(tmp, "tbench", "4.1")
     page = open(p, encoding="utf-8").read()
-    open(p, "w", encoding="utf-8").write(page.replace('\\"title\\":\\"Terminal-Bench 4.0\\"', '\\"title\\":\\"Terminal-Bench 4.1\\"', 1))
+    open(p, "w", encoding="utf-8").write(page.replace('\\"title\\":\\"Terminal-Bench 4.1\\"', '\\"title\\":\\"Terminal-Bench 4.2\\"', 1))
     try:
         terminal_bench.rows(open(p, encoding="utf-8").read())
         why = ""
     except SystemExit as e:
         why = str(e)
     case("terminal-bench: another leaderboard version fails loudly (new ids, not a silent redefinition)",
-         "Terminal-Bench 4.1" in why and "register new ids" in why and raises_exit(rs.collect, tmp, TODAY, "x"))
+         "Terminal-Bench 4.2" in why and "register new ids" in why and raises_exit(rs.collect, tmp, TODAY, "x"))
 eci_pts = [("2026-01-10", 150.0), ("2026-03-05", 158.0), ("2026-05-01", 162.0)]
 gm = rs.gap_months([("a", "2026-02-01", 150.0, rs.eci_hours(150.0, "p80") * 2),
                     ("b", "2026-03-20", 157.0, rs.eci_hours(157.0, "p80") / 2)], eci_pts, dt.date(2026, 5, 15))
