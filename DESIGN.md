@@ -21,12 +21,14 @@ News (events) matters more than KPI numbers: KPIs move slowly, and most of the
 story is what happened.
 
 ```
- sources ──► GATHER (per section, own cadence) ──► LEDGER (git, append-only) ──► VIEWS
+ sources ──► GATHER (per section, own cadence) ──► LEDGER (git, append-only*) ──► VIEWS
    web        intake agents (LLM, per watch item)    events/      *.jsonl      explorer (SQLite/Datasette)
    data files collectors (deterministic scripts)     observations/*.csv        bulletins (snapshot @ cutoff
               verify (fresh agent) → merge           assessments/ *.jsonl        → draft → edit → gate)
               assess (milestone status)              state/ rejected/          round-up (period README)
 ```
+
+\* content only; bookkeeping (sections, tags, duplicates) is edited in place (§3).
 
 ## 2. Time semantics (one rule set everywhere)
 
@@ -143,11 +145,21 @@ It must withdraw a value recorded no later than itself.
 The registry also gives `cadence` and `release_lag_days` (enabling "expected by"
 and "overdue" in views, and `rule`-basis publication dates) and
 `required_from`/`retired_after` (KPI components; basis changes).
-The one exception to append-only: `rule`-basis dates are formula output (obs end +
-lag, capped at retrieved), not source facts, so correcting a metric's
-`release_lag_days` recomputes them in place (one data commit, values and
-`source`/`seen` dates untouched; frozen bulletins, snapshots and period pages are
-not regenerated). Done once: `co2-global-monthly` 7 → 70 d (2026-10).
+**Append-only covers content, not bookkeeping** (owner 2026-12-20). *Content*, what
+the ledger says about the world and when, is never edited: an event's claim, dates,
+sources and verification, an observation's value, an assessment. A correction is a new
+record (`supersedes`, a withdrawal record, an `-rv` re-verification), so as-of views keep
+showing what was believed then. *Bookkeeping* is edited in place, in a data commit
+saying what and why (git history is its audit trail): which section an event sits in,
+its topic tags and significance, merging duplicate events (the better-verified one is
+kept), wording that does not change a claim, and derived fields such as `rule`-basis
+dates (formula output: correcting a metric's `release_lag_days` recomputes them, as
+for `co2-global-monthly` 7 → 70 d, 2026-10). Two limits: no assessment may be left citing
+a removed id (citations follow it to the kept record; `ledger.py check`), and frozen
+bulletins, snapshots and period pages are not regenerated. Moved or re-tagged events
+change their targets' evidence digests, so those targets come up for re-assessment.
+Done so far: brain-computer interface and wearable events consolidated into exobrain
+from knowledge-beyond and health (2026-12).
 
 **Assessment** (`assessments/<section>.jsonl`): `{id, target ("kpi" |
 "milestone:<slug>" | "challenge:<slug>"), status ("green"|"yellow"|"red"|"achieved"|"unknown"), label,

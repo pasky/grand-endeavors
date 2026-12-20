@@ -124,7 +124,7 @@ semantics and the event schema; ledger.py check_event is the validator).
 WINDOW: developments whose source was PUBLISHED between $ISINCE and $UNTIL
 (inclusive). Use your web-search and visit-webpage skills; prefer PRIMARY
 sources (agencies, papers, companies, official data) and deep links. VISIT every
-source to confirm it states the claim. Stay strictly on this watch item.$( [ "$topic" = beyond ] && printf '\n"beyond" = significant developments for this endeavor that fit NONE of the framework milestones/challenges.' )
+source to confirm it states the claim. Stay strictly on this watch item.$( [ "$topic" = beyond ] && printf '\n"beyond" = significant developments for this endeavor that fit NONE of the framework milestones/challenges.\nSkip what another section of framework.yaml covers (another endeavor, or a supplemental section such as\nexobrain: brain-computer interfaces, AI wearables, silent input): its own gather records it.' )
 
 REFERENCE SOURCES curated for this item ($ROOT/gather/sources/$SECTION.yaml). Check
 them for releases in the window, especially those whose cadence makes one due, and

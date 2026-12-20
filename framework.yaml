@@ -655,26 +655,43 @@ endeavors:
           brain-computer interfaces can write directly into the brain. As AI outgrows us, how closely we
           are coupled to it may decide how much say we keep.
         kpi: >-
-          Silent input for anyone: the fastest text entry (words per minute) in any wording, with no
-          audible speech and no keys, by a decoder not trained on its user, at most 1 word in 10 wrong.
-          *Provisional:* a measure of capability, until a measure of daily use exists.
+          Silent input you can buy: the fastest text entry (words per minute) by people new to a device
+          on sale, in any wording, with no audible speech and no keys, at most 1 word in 10 wrong,
+          independently measured. *Provisional:* a measure of capability, until a measure of
+          daily use exists.
         kpi_about:
-          summary: "What counts, why not devices sold, and the status rule"
+          summary: "What counts, why products and not the lab record, why not devices sold, and the status rule"
           sections:
             - text: |-
                 The record counts text entry of any wording (open vocabulary, not a fixed set of
-                commands) through a wearable or other device outside the body, decoded from silent
-                signals: muscle activity at the wrist, face or throat, words mouthed without sound or
-                traced by hand, or gaze. No audible speech, and no physical or on-screen keys. The decoder must work for
-                people it was not trained on: no personal calibration data, though a few minutes of
-                practice are fine. At most 1 word in 10 may come out wrong (word error rate ≤10%; where
-                a study scores only characters, ≤5% of them). It is measured live, with the user seeing
-                the output, in a lab study or a product test, and dated by its publication.
+                commands) on a wearable or other non-implanted device that anyone can buy, running the
+                software it is sold with; a research decoder run on bought hardware does not count. The
+                input is a silent signal: finger or hand movements (letters traced with a finger, or taps
+                on an imagined keyboard, which count because no key exists), muscle activity at the
+                wrist, face or throat, words mouthed without sound, or gaze. No audible speech, and no
+                physical or on-screen keys. The device must work for people new to it: its software has
+                not been trained or calibrated on them, and they have had at most an hour of practice.
+                At most 1 word in 10 may come out wrong (word error rate ≤10%; where only characters are
+                scored, ≤5% of them). The speed is measured live, with the user seeing the output, in a
+                peer-reviewed study (the maker's included) or an independent test (a test lab, or a
+                journalist timing it); the maker's own unreviewed figures do not count. A record is
+                dated by its publication.
 
                 For scale, people type about 36 words per minute on a phone keyboard and talk at about
-                150. The fastest silent entry by anyone, including implanted brain-computer interfaces
-                trained on a single user, is tracked separately under The Speed of Thought (which asks
-                for at most 1 word in 20 wrong).
+                150. The fastest entry without keys or a microphone by anyone, including implanted
+                brain-computer interfaces trained
+                on a single user, is tracked separately under The Speed of Thought (which asks for at
+                most 1 word in 20 wrong).
+            - title: Why products and not the lab record
+              text: |-
+                In the lab, people new to a device already write silently faster than on a phone. In
+                2022, touch typists wearing a finger band that is itself on sale (Tap Strap) tapped on a
+                bare table as if on a keyboard, and research software never trained on them turned the
+                taps into text at 41.6 words per minute after half an hour of practice
+                ([Zhang et al., CHI 2022](https://dl.acm.org/doi/10.1145/3491102.3517686)), a little
+                faster than typing on a phone. What is missing is a product: a device sold with software
+                that does this. That is what this KPI records; the lab record is shown under The Silent
+                Prompt.
             - title: Why not devices sold
               text: |-
                 AI glasses are selling fast: about 8.7 million shipped in 2025 by
@@ -708,25 +725,29 @@ endeavors:
           - slug: the-silent-prompt
             name: The Silent Prompt
             description: >-
-              A wearable on sale lets a new user write anything silently at 40 words per minute, at
-              most 1 word in 10 wrong.
+              A device on sale lets a new user write anything silently at 40 words per minute, at most
+              1 word in 10 wrong.
             precursors: [silent-input-wpm-new-user]
             details:
               - >-
-                The KPI's rules (any wording, no audible speech, no keys, no personal training, word
-                error rate ≤10%), met by a device anyone can buy, measured by a peer-reviewed study or
-                an independent test, not the maker's own figures. 40 words per minute is a little faster than typing on a phone.
+                Met when the KPI reaches 40 words per minute, a little faster than typing on a phone.
+                All its rules apply: any wording, no audible speech, no keys, a device on sale running
+                its own software, users it was not trained on, word error rate ≤10%, independently
+                measured. The lab record shown below follows the same rules but admits research
+                hardware and software; it passed 40 in 2022.
           - slug: the-speed-of-thought
             name: The Speed of Thought
             description: >-
-              Someone writes anything silently at 150 words per minute, the pace of conversation, at
-              most 1 word in 20 wrong.
+              Someone writes anything without keys or a microphone at 150 words per minute, the pace of
+              conversation, at most 1 word in 20 wrong.
             precursors: [silent-input-wpm-max]
             details:
               - >-
-                Any channel without audible speech or keys counts: an implanted brain-computer
-                interface, a wristband, silent speech. One user in a lab is enough, with a decoder
-                trained on them, but the text must be decoded live, not reconstructed afterwards.
+                Any channel counts if it neither uses keys nor decodes the sound of speech: an implanted
+                brain-computer interface (even when its user speaks or tries to speak the words aloud,
+                because the decoder reads the brain, not the voice), a wristband, silent speech. One user in a lab is enough, with a
+                decoder trained on them, but the text must be decoded live, not reconstructed
+                afterwards.
               - >-
                 Conversation, at about 150 words per minute, already runs near the 10 bits per second
                 of thought, so this is the speed that matters; on Zheng & Meister's account, faster output

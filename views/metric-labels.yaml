@@ -70,8 +70,9 @@ health:
   hale-global: Healthy life expectancy, world population-weighted (WHO)
   manifold-60n0viotdzfv1f9jmm1q-p: "Forecast: therapy slowing or reversing human ageing by 2040 (Manifold)"
 exobrain:
-  silent-input-wpm-new-user: Fastest silent text entry that works for a new user (no audible speech, no keys)
-  silent-input-wpm-max: "Fastest silent text entry by anyone, implants included (≤5% of words wrong)"
+  silent-input-wpm-product: Fastest silent text entry by a new user on a device on sale (no audible speech, no keys)
+  silent-input-wpm-new-user: "Lab record: fastest silent text entry by a new user, research hardware and software included"
+  silent-input-wpm-max: "Fastest text entry by anyone without keys or a microphone, implants included (≤5% of words wrong)"
 knowledge-beyond:
   internet-users-world-share: People using the Internet, share of the world (ITU)
   erdos-problems-solved-share: Erdős problems solved
