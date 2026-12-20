@@ -7,8 +7,9 @@ Epoch AI's ECI and the Remote Labor Index, plus the (discontinued) METR horizon 
 
 Usage:  uv run gather/collectors/robots_software.py --out FILE [--fixture DIR] [--today YYYY-MM-DD]
         uv run gather/collectors/robots_software.py --calibrate [--fixture DIR] [--write JSON]
-            refit the ECI -> METR calibration from the METR file and the current ECI file and
-            print it next to the frozen constants (a changed calibration is a NEW metric id);
+            refit the ECI -> METR calibration (the joint fit: METR's TH1.1 file and its 2026 suite,
+            METR2_URL) on the current ECI file and print it next to the frozen constants (a changed
+            calibration is a reviewed change of ECI_CAL, re-stated in place under the same ids);
             --write gather/collectors/robots_software_calibration.json keeps the pairs and the
             conversions' inputs for the dashboard's conversion charts
 
@@ -680,7 +681,7 @@ def main() -> int:
                  if (e := METR2_ECI_NAMES.get(f["id"], f["id"])) in by_name]
         # the file draws the frozen line through these points: write it only while they still give that line
         # (an ECI refit that moves it is a review of the calibration, not a new file)
-        drift = [q for q, f in fits.items() if f["n"] != len(CALIBRATION_PAIRS)
+        drift = [q for q, f in fits.items() if f["n"] != len(CALIBRATION_PAIRS) or f["n_metr2"] != len(metr2)
                  or abs(f["a"] - ECI_CAL[q][0]) > 1e-6 or abs(f["b"] - ECI_CAL[q][1]) > 1e-6]
         if drift:
             raise SystemExit(f"--write: the refit ({', '.join(drift)}) differs from the frozen calibration; "

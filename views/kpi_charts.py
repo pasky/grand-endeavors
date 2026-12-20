@@ -24,7 +24,8 @@ CALIBRATION_JSON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
                                 "gather", "collectors", "robots_software_calibration.json")
 # every model AISI's cyber figure shows (the ledger series holds only the frontier steps): read off
 # the figure in audit 2026-10-18-aisi-cyber, which documents and verifies it; this copy carries the
-# models' Bayesian ECI (2026-11-05), the scale of the second calibration the chart draws
+# models' Bayesian ECI of 2026-11-05 (the chart's line and METR points use the calibration file's
+# vintage; the AISI models moved < ~0.2 points since, below the triangles' size)
 AISI_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-11-06-eci-bayesian", "aisi_models.csv")
 SEC = "robots-software"
 # series colours (also in the legends); METR measured = ink
@@ -182,8 +183,9 @@ class Plot:
 
 def _calibration(as_of: dt.date, part: str = "eci") -> dict | None:
     """The frozen conversions, from the day they were fitted (an earlier as-of view must not show
-    a calibration, or METR measurements, that did not exist yet): part "eci" = the ECI line (refitted
-    2026-11-06), "rli" = the RLI conversion only (unchanged since it was adopted)."""
+    a calibration, or METR measurements, that did not exist yet): part "eci" = the ECI line (the file
+    holds only the current one, the joint fit of 2026-12-20, so an as-of view before that has no ECI
+    chart or axis), "rli" = the RLI conversion only (unchanged since it was adopted)."""
     try:
         with open(CALIBRATION_JSON, encoding="utf-8") as f:
             cal = json.load(f)

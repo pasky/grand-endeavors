@@ -331,12 +331,14 @@ case("gap: monthly mean of log2(measured / converted) over models within 5 ECI p
      list(gm) == ["2026-02", "2026-03", "2026-04", "2026-05"] and abs(gm["2026-02"][0] - 1) < 1e-9
      and abs(gm["2026-03"][0] + 1) < 1e-9 and [p[0] for p in gm["2026-03"][1]] == ["b"]
      and abs(gm["2026-05"][0] + 1) < 1e-9)
-with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as tmp2:
+with tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as tmp2, tempfile.TemporaryDirectory() as tmp3:
     held = {"metric": rs.GAP_METR, "obs": "2026-09", "value": "-1.00"}
     case("gap: a held month that no frontier model covers any more fails loudly (a stale gap could fake the tripwire), "
          "unless its value was withdrawn",
          raises_exit(rs.collect, epoch_variant(tmp), TODAY, "x", [held])
-         and not raises_exit(rs.collect, epoch_variant(tmp2), TODAY, "x", [held, dict(held, verification="withdrawn")]))
+         and not raises_exit(rs.collect, epoch_variant(tmp2), TODAY, "x", [held, dict(held, verification="withdrawn")])
+         and raises_exit(rs.collect, epoch_variant(tmp3), TODAY, "x",
+                         [held, dict(held, value="-2.00", verification="withdrawn")]))
 case("gap: a month whose frontier left every measured model behind has no row",
      "2026-05" not in rs.gap_months([("a", "2026-02-01", 150.0, 1.0)], eci_pts, dt.date(2026, 5, 15))
      and rs.gap_months([], eci_pts, dt.date(2026, 5, 15)) == {})

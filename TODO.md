@@ -32,8 +32,10 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       in the KPI's ECI calibration (the joint fit, owner 2026-12-20; data
       ledger/audits/2026-12-20-joint-calibration). Each METR update is a manual, reviewed step: point
       robots_software.py METR2_URL at the new figure data (check the chart and model names,
-      METR2_ECI_NAMES), read its gap against the current line first (the out-of-sample check), then
-      refit (--calibrate, ECI_CAL, --write) and re-collect: the -v2 series are re-stated in place.
+      METR2_ECI_NAMES), read its gap against the current line first (the out-of-sample check; record
+      it in that update's audit: the re-stated gap series will be in-sample, and the task-horizon
+      tripwire cannot see it), then refit (--calibrate, ECI_CAL, --write) and re-collect: the -v2
+      series are re-stated in place.
       Between updates only SWE-Marathon checks models the line was not fitted on, and it cannot resolve
       the frontier (its 80% horizon sits near 10 h for every frontier model); no other benchmark fills
       in (~25 scouted 2026-10-18, each verdict in data ledger/audits/2026-10-18-horizon-sources: read it
