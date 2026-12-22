@@ -1,4 +1,4 @@
-# robots-software: reference sources for gather intake (reviewed 2026-10-12). Schema: README.md.
+# robots-software: reference sources for gather intake (reviewed 2026-10-12; KPI cross-checks 2026-11-06). Schema: README.md.
 sources:
   # --- KPI: blended task horizon (ECI software horizon x RLI remote-work horizon) -------------------
   # Benchmarks already checked and rejected as direct horizon sources (OSWorld 2.0, FrontierSWE,
@@ -8,7 +8,10 @@ sources:
     items: [kpi]
     covers: >-
       ECI scores of frontier models (the software-horizon component of the KPI, via a frozen METR
-      calibration); methodology at epoch.ai/data/eci-documentation/methodology. Refits can shift past scores.
+      calibration); methodology at epoch.ai/data/eci-documentation/methodology. Refits can shift past scores;
+      a method change that moves the calibration models (the Bayesian ECI of 2026-11-04 did: the
+      calibration was refitted and the horizon ids became -v2, data ledger/audits/2026-11-06-eci-bayesian)
+      is a reviewed recalibration.
     cadence: continuous (new frontier models within days of release; data zip refreshed daily)
     tier: secondary
     collector: true
@@ -46,7 +49,7 @@ sources:
     covers: >-
       METR evaluation reports of new models (per-model time horizons, e.g. GPT-5.6 Sol 2026-06-26, an
       out-of-sample check of the KPI's ECI calibration; a new METR model needs its ECI name in
-      robots_software.py CALIBRATION_PAIRS to enter horizon-80-gap-metr), methodology changes to the
+      robots_software.py CALIBRATION_PAIRS to enter horizon-80-gap-metr-v2), methodology changes to the
       time-horizon suite, agent failure analyses.
     cadence: irregular
     tier: primary
@@ -58,7 +61,9 @@ sources:
       5 trials each; per-trial results on hub.harborframework.com); 4.1 (2026-11) re-graded 4.0's tasks
       and trials with hardened verifiers. The collector keeps the release-cohort frontier
       (terminal-bench-4-1-pass-by-release; 4.0's terminal-bench-4-pass-by-release is retired), a pace
-      cross-check of the KPI independent of ECI.
+      cross-check of the KPI independent of ECI. Its rates are held down by tasks that grade unstated
+      rules (41 of 65 on 4.0 per Preference Model, preferencemodel.com/blog/terminal-bench-4-is-saturated,
+      2026-10-19; 4.1 moved rates by under 3 pp).
     cadence: new models within days to weeks of release
     tier: primary
     collector: true
@@ -73,6 +78,17 @@ sources:
       ledger/audits/2026-10-18-aisi-cyber/digitize.py); re-read it when AISI updates the figure.
     cadence: irregular (a few times a year)
     tier: primary
+  - name: SemiAnalysis — GDPx agentic benchmark
+    url: https://gdpx.semianalysis.com/
+    items: [kpi, challenge:agency]
+    covers: >-
+      GDPx (v1.0 2026-11-02): 206 agentic tasks in 11 high-value domains (chip design, cyber, finance,
+      legal, RSI, ...) in realistic environments with up to 8 h each; per-model, per-domain scores (best
+      12% at launch). Not in ECI; no task lengths in hours, so no horizon. Its ranking matches ECI's
+      (data ledger/audits/2026-11-06-eci-bayesian); a candidate ECI-independent pace check once a
+      second version or later models appear (TODO.md).
+    cadence: irregular (v1.0 2026-11-02)
+    tier: secondary
   - name: Epoch AI — benchmarking hub
     url: https://epoch.ai/benchmarks
     items: [kpi, challenge:reliability, challenge:agency, challenge:novelty]

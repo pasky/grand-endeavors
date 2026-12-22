@@ -22,9 +22,11 @@ import ledger
 
 CALIBRATION_JSON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                 "gather", "collectors", "robots_software_calibration.json")
-# every model AISI's cyber figure shows (the ledger series holds only the frontier steps); read off
-# the figure in that audit, which documents and verifies it
-AISI_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-10-18-aisi-cyber", "models.csv")
+# every model AISI's cyber figure shows (the ledger series holds only the frontier steps): read off
+# the figure in audit 2026-10-18-aisi-cyber, which documents and verifies it; this copy carries the
+# models' Bayesian ECI of 2026-11-05 (the chart's line and METR points use the calibration file's
+# vintage; the AISI models moved < ~0.2 points since, below the triangles' size)
+AISI_MODELS = os.path.join(ledger.DATA, "ledger", "audits", "2026-11-06-eci-bayesian", "aisi_models.csv")
 SEC = "robots-software"
 # series colours (also in the legends); METR measured = ink
 C_SW, C_RW, C_BL, C_METR, C_SWM, C_AISI = "#2563eb", "#d97706", "#7c3aed", "currentColor", "#0d9488", "#dc2626"
@@ -60,6 +62,12 @@ def _series(db, metric: str, unit_h: float = 1.0) -> list[tuple[dt.date, float, 
         "AND obs_end <= (SELECT value FROM build_info WHERE key='as_of') ORDER BY obs", (SEC, metric))]
 
 
+def _calibrated(db, metric: str) -> list[tuple[dt.date, float, str]]:
+    """A series that depends on the ECI calibration: the current one's (-v2, fitted 2026-11-06), else
+    the first one's (an as-of view from before the refit, when only the unsuffixed ids existed)."""
+    return _series(db, metric + "-v2") or _series(db, metric)
+
+
 def pretty_model(mid: str) -> str:
     """A source's model id as a name: claude-opus-5-5 -> Claude Opus 5.5, gpt_5_2025_08_07_inspect -> GPT 5,
     claude_mythos_preview_early_inspect -> Claude Mythos Preview Early; names with capitals are kept."""
@@ -81,7 +89,7 @@ def pretty_model(mid: str) -> str:
 def _model(note: str) -> str:
     """The model a collector note names ('... ECI 166.82 of Claude Opus 5.5 (released ...')."""
     m = (re.search(r"\bof (.+?) \(released", note) or re.search(r"frontier: (\S+) \(", note)
-         or re.search(r"release date: (.+?) \((?:best|released)", note))
+         or re.search(r"release date: (.+?) \((?:best|released|METR's)", note))
     return pretty_model(m[1]) if m else ""
 
 
@@ -134,6 +142,9 @@ class Plot:
         if shape == "tri":
             g = (f'<path d="M{X:.1f},{Y - r - 1.5:.1f}L{X + r + 1:.1f},{Y + r:.1f}L{X - r - 1:.1f},{Y + r:.1f}Z" '
                  f'fill="{fill}" stroke="{color}" stroke-width="1.2"/>')
+        elif shape == "square":
+            g = (f'<rect x="{X - r:.1f}" y="{Y - r:.1f}" width="{2 * r:.1f}" height="{2 * r:.1f}" fill="{fill}" '
+                 f'stroke="{color}" stroke-width="1.4"/>')
         elif shape == "diamond":
             g = (f'<path d="M{X:.1f},{Y - r - 1:.1f}L{X + r + 1:.1f},{Y:.1f}L{X:.1f},{Y + r + 1:.1f}'
                  f'L{X - r - 1:.1f},{Y:.1f}Z" fill="{fill}" stroke="{color}" stroke-width="1.4"/>')
@@ -142,7 +153,7 @@ class Plot:
         self.add(f'<g class="cp"><title>{esc(tip)}</title>{g}</g>')
 
     def svg(self, title: str, legend: list[tuple[str, str, str]] = (), ylabel: str = "", caption: str = "") -> str:
-        """legend: (colour, kind 'line'|'dash'|'dot'|'hollow'|'diamond'|'tri'|'bar', label), along the top
+        """legend: (colour, kind 'line'|'dash'|'dot'|'hollow'|'diamond'|'tri'|'square'|'bar', label), along the top
         (wrapping; the plot moves down to make room); ylabel: the left axis title."""
         x, row, items = 4, 0, []
         for color, kind, lab in legend:
@@ -156,6 +167,7 @@ class Plot:
                     "dot": f'<circle cx="{x + 7}" cy="{y}" r="3.2" fill="{color}"/>',
                     "hollow": f'<circle cx="{x + 7}" cy="{y}" r="3.2" fill="none" stroke="{color}" stroke-width="1.4"/>',
                     "diamond": f'<path d="M{x + 7},{y - 4}L{x + 11},{y}L{x + 7},{y + 4}L{x + 3},{y}Z" fill="{color}"/>',
+                    "square": f'<rect x="{x + 4}" y="{y - 3}" width="6" height="6" fill="none" stroke="{color}" stroke-width="1.4"/>',
                     "tri": f'<path d="M{x + 7},{y - 4}L{x + 11},{y + 3.5}L{x + 3},{y + 3.5}Z" fill="{color}"/>',
                     "bar": f'<rect x="{x + 2}" y="{y - 5}" width="10" height="10" fill="{color}" opacity=".35"/>'}[kind]
             items.append(f'{mark}<text class="lg" x="{x + 18}" y="{y + 3.5}">{esc(lab)}</text>')
@@ -169,15 +181,18 @@ class Plot:
                 f'{"".join(self.out)}</g></svg>{cap}</figure>')
 
 
-def _calibration(as_of: dt.date) -> dict | None:
+def _calibration(as_of: dt.date, part: str = "eci") -> dict | None:
     """The frozen conversions, from the day they were fitted (an earlier as-of view must not show
-    a calibration, or METR measurements, that did not exist yet)."""
+    a calibration, or METR measurements, that did not exist yet): part "eci" = the ECI line (the file
+    holds only the current one, the joint fit of 2026-12-20, so an as-of view before that has no ECI
+    chart or axis), "rli" = the RLI conversion only (unchanged since it was adopted)."""
     try:
         with open(CALIBRATION_JSON, encoding="utf-8") as f:
             cal = json.load(f)
     except (OSError, ValueError):
         return None
-    return cal if str(as_of) >= cal.get("fitted", "9999") else None
+    fitted = cal["rli"].get("fitted", "9999") if part == "rli" else cal.get("fitted", "9999")
+    return cal if str(as_of) >= fitted else None
 
 
 def _aisi_models(as_of: dt.date) -> list[dict]:
@@ -238,31 +253,32 @@ def _hour_ticks(lo, hi):
 
 
 def task_horizon_timeline(db, as_of: dt.date) -> str:
-    sw = _series(db, "horizon-80-software-eci")
+    sw = _calibrated(db, "horizon-80-software-eci")
     rw = _series(db, "horizon-80-remote-rli")
-    bl = _series(db, "horizon-80-blended")
+    bl = _calibrated(db, "horizon-80-blended")
     metr = _series(db, "metr-80-horizon-by-release", 1 / 60)
     swm = _series(db, "swe-marathon-h80-by-release")
+    metr2 = _series(db, "metr-th2v-h80-by-release")
     aisi = _series(db, "aisi-cyber-h80-by-release")
     eci = {d: v for d, v, _ in _series(db, "eci-frontier-by-release")}
     rli = {d: v for d, v, _ in _series(db, "rli-automation-by-release")}
     if not (sw and rw and bl):
         return ""
-    cal = _calibration(as_of)
+    cal, rcal = _calibration(as_of), _calibration(as_of, "rli")
     start = dt.date(2023, 1, 1)
     metr = [p for p in metr if p[0] >= start]
     end = max(as_of, max(p[0] for p in sw + rw + swm))
     p = Plot(680, 330, _year(start), _year(end) + .05, 1 / 240, 40, ml=52, mr=86, mt=22)
     p.xticks([(y, str(y)) for y in range(start.year, end.year + 1)])
     p.yticks(_hour_ticks(p.y0, p.y1))
-    # the METR era: its measurements, then the gap after it stopped
+    # METR's original suite: its measurements (its 2026 suite is drawn as squares)
     if metr:
         a, b = p.X(_year(metr[0][0])), p.X(_year(metr[-1][0]))
         yb = p.h - p.mb - 6
         p.add(f'<rect class="era" x="{a:.1f}" y="{p.mt}" width="{b - a:.1f}" height="{p.h - p.mt - p.mb}"/>'
               f'<text class="ann" x="{a + 4:.1f}" y="{p.mt + 11}">models METR measured (by release date)</text>'
-              f'<text class="ann" x="{b + 4:.1f}" y="{yb - 11}">no METR</text>'
-              f'<text class="ann" x="{b + 4:.1f}" y="{yb}">data after</text>')
+              f'<text class="ann" x="{b + 4:.1f}" y="{yb - 11}">METR\'s original</text>'
+              f'<text class="ann" x="{b + 4:.1f}" y="{yb}">suite ends</text>')
     # right-hand axes: the raw indices, placed where the frozen conversions put them
     if cal:
         a_, b_ = cal["eci_cal"]["p80"]["a"], cal["eci_cal"]["p80"]["b"]
@@ -274,11 +290,12 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
                 y = p.Y(hh)
                 p.add(f'<line x1="{p.w - p.mr}" x2="{xr}" y1="{y:.1f}" y2="{y:.1f}" stroke="{C_SW}"/>'
                       f'<text class="ax" x="{xr + 2}" y="{y + 3:.1f}" style="fill:{C_SW}">{e}</text>')
+    if rcal:
         xr = p.w - p.mr + 42
         p.add(f'<text class="ax" x="{xr - 2}" y="{p.mt - 4}" style="fill:{C_RW}">RLI</text>')
-        k80 = 2 ** (-math.log(4) / cal["rli"]["beta"])
+        k80 = 2 ** (-math.log(4) / rcal["rli"]["beta"])
         for r in (1, 2, 5, 10, 20, 50):
-            hh = rli_h50(r, cal) * k80
+            hh = rli_h50(r, rcal) * k80
             if p.y0 <= hh <= p.y1:
                 y = p.Y(hh)
                 p.add(f'<line x1="{xr - 4}" x2="{xr}" y1="{y:.1f}" y2="{y:.1f}" stroke="{C_RW}"/>'
@@ -309,6 +326,9 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
               + (f" ({names})" if names else ""), r=2.6)
     for d, v, n in metr:
         p.dot(_year(d), v, C_METR, f"{d}: {_model(n)}, METR measured {hours(v)}", r=3, hollow=True)
+    for d, v, n in metr2:
+        p.dot(_year(d), v, C_METR, f"{d}: {_model(n)}, METR measured on its harder 2026 suite {hours(v)}",
+              shape="square", r=2.6, hollow=True)
     for d, v, n in swm:
         p.dot(_year(d), v, C_SWM, f"{d}: {_model(n)}, SWE-Marathon measured {hours(v)}", shape="diamond")
     for d, v, n in aisi:
@@ -320,8 +340,9 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
                  [(C_BL, "line", f"the KPI (blend){tag(pace(bl, w0))}"),
                   (C_SW, "line", f"software, from ECI{tag(pace(sw, w0))}"),
                   (C_RW, "line", f"remote work, from RLI{tag(pace(rw, w0))}"),
-                  (C_METR, "hollow", "METR measured")]
+                  (C_METR, "hollow", "METR measured, original suite")]
                  + ([(C_METR, "dash", f"METR's trend since {mfit[2]:%b %Y}: {_mo(mfit)}")] if mfit else [])
+                 + ([(C_METR, "square", "METR measured, 2026 suite")] if metr2 else [])
                  + [
                   (C_SWM, "diamond", "SWE-Marathon measured, best model"),
                   (C_AISI, "tri", "UK AISI cyber (level not comparable)")],
@@ -332,14 +353,14 @@ def task_horizon_timeline(db, as_of: dt.date) -> str:
 
 def eci_calibration(db, as_of: dt.date) -> str:
     cal = _calibration(as_of)
-    sw = _series(db, "horizon-80-software-eci")
+    sw = _calibrated(db, "horizon-80-software-eci")
     eci = {d: v for d, v, _ in _series(db, "eci-frontier-by-release")}
     if not cal or not cal.get("pairs"):
         return ""
     a, b = cal["eci_cal"]["p80"]["a"], cal["eci_cal"]["p80"]["b"]
     sd = cal["refit"]["p80"]["resid_sd"]
-    pairs = cal["pairs"]
-    lo_e, top_e = min(q["eci"] for q in pairs), max(q["eci"] for q in pairs)
+    pairs, m2 = cal["pairs"], cal.get("metr2") or []   # METR's TH1.1 file and its 2026 suite: the joint fit
+    lo_e, top_e = min(q["eci"] for q in pairs + m2), max(q["eci"] for q in pairs + m2)
     front = max(((eci[d], v, n) for d, v, n in sw if d in eci), default=None)
     hi_e = max(top_e, front[0] if front else top_e) + 2
     conv = lambda e: 2 ** (a + b * e) / 60  # hours
@@ -362,6 +383,10 @@ def eci_calibration(db, as_of: dt.date) -> str:
         p.dot(q["eci"], q["metr_p80_min"] / 60, C_METR,
               f"{q['eci_model']} ({q['release']}): ECI {q['eci']:.2f}, METR measured {hours(q['metr_p80_min'] / 60)}; "
               f"the line says {hours(conv(q['eci']))}", hollow=True)
+    for r in m2:
+        v = r["metr2_p80_min"] / 60
+        p.dot(r["eci"], v, C_METR, f"{r['model']} ({r['release']}): ECI {r['eci']:.2f}, METR measured {hours(v)} on its "
+              f"harder 2026 suite; the line says {hours(conv(r['eci']))}", shape="square", r=2.6, hollow=True)
     for r in _aisi_models(as_of):
         if r["eci"]:
             v = float(r["aisi_cyber_h80_h"])
@@ -374,15 +399,17 @@ def eci_calibration(db, as_of: dt.date) -> str:
         p.add(f'<text class="ann" x="{p.X(e) - 6:.1f}" y="{p.Y(v) - 8:.1f}" text-anchor="end">{esc(_model(n))}: '
               f'{esc(hours(v))}</text>')
     return p.svg("Converting ECI to a METR-equivalent 80% horizon: the calibration fit",
-                 [(C_METR, "hollow", f"METR measured ({len(pairs)} models Epoch also scored)"),
-                  (C_SW, "line", f"the fit: ×2 every {1 / b:.1f} ECI points"),
-                  (C_SW, "bar", f"±{sd:.1f} doublings (typical miss)"), (C_SW, "dot", "today's frontier"),
+                 [(C_METR, "hollow", f"METR measured, original suite ({len(pairs)} models)"),
+                  (C_SW, "line", f"the fit (both METR suites): ×2 every {1 / b:.1f} ECI points"),
+                  (C_SW, "bar", f"±{sd:.1f} doublings (typical miss)"), (C_SW, "dot", "today's frontier")]
+                 + ([(C_METR, "square", f"METR measured, 2026 suite ({len(m2)} models)")] if m2 else [])
+                 + [
                   (C_AISI, "tri", "UK AISI cyber, models with an ECI score (compare the slope, not the level)")],
                  ylabel="80% horizon (human hours, log scale)")
 
 
 def rli_conversion(db, as_of: dt.date) -> str:
-    cal = _calibration(as_of)
+    cal = _calibration(as_of, "rli")
     rw = _series(db, "horizon-80-remote-rli")
     rw50 = {d: v for d, v, _ in _series(db, "horizon-50-remote-rli")}
     rli = {d: v for d, v, _ in _series(db, "rli-automation-by-release")}

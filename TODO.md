@@ -27,14 +27,39 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       forbid systematic compilation without written permission while its API docs allow
       non-commercial use: consider asking data@manifold.markets.
 
-- [ ] **Nothing measures task horizons at the frontier** (2026-10-18): METR stopped, and
-      SWE-Marathon cannot resolve the frontier (its 80% horizon sits near 10 h for every frontier
-      model), so the KPI's ECI line is unchecked where it extrapolates, and the task-horizon
-      tripwire (two gap series, data drivers.yaml) cannot fire. No existing benchmark fills in
-      (~25 scouted 2026-10-18, each verdict in data ledger/audits/2026-10-18-horizon-sources:
-      read it before scouting again). The fix is our own time-tagged benchmark: pass/fail tasks with
-      measured human hours from ~1 h to weeks (so the frontier's 80% point falls inside the
-      range), run on frontier models as they ship, per-trial results public.
+- [ ] **Task horizons at the frontier are measured only now and then** (2026-10-18; updated
+      2026-12-20): METR's 2026 suite (2026-11-20, quarterly, months after the models it covers) is now
+      in the KPI's ECI calibration (the joint fit, owner 2026-12-20; data
+      ledger/audits/2026-12-20-joint-calibration). Each METR update is a manual, reviewed step: point
+      robots_software.py METR2_URL at the new figure data (check the chart and model names,
+      METR2_ECI_NAMES), read its gap against the current line first (the out-of-sample check; record
+      it in that update's audit: the re-stated gap series will be in-sample, and the task-horizon
+      tripwire cannot see it), then refit (--calibrate, ECI_CAL, --write) and re-collect: the -v2
+      series are re-stated in place.
+      Between updates only SWE-Marathon checks models the line was not fitted on, and it cannot resolve
+      the frontier (its 80% horizon sits near 10 h for every frontier model); no other benchmark fills
+      in (~25 scouted 2026-10-18, each verdict in data ledger/audits/2026-10-18-horizon-sources: read it
+      before scouting again). A continuous source would still be our own time-tagged benchmark:
+      pass/fail tasks with measured human hours from ~1 h to weeks, run on frontier models as they ship.
+- [ ] **GDPx as an ECI-independent cross-check** (2026-11-06): SemiAnalysis's GDPx v1.0 (206 agentic
+      tasks, 11 domains, best model 12%) ranks the 17 models it shares with ECI almost as ECI does
+      (Spearman 0.92, 0.98 without its safety-classifier domains; data
+      ledger/audits/2026-11-06-eci-bayesian section 8), but it is one snapshot of models released
+      2026-07..10 with no task lengths, so no horizon and no pace yet. When a second version or later
+      models appear, collect its best score by release date like terminal-bench-4-1-pass-by-release
+      (the data sits as JSON in the site's JS bundle, no stable endpoint: fail loudly on format changes).
+      Recheck its independence if Epoch adds it to ECI.
+- [ ] **Terminal-Bench cross-check is distorted** (2026-11-06): 41 of the 65 reviewed 4.0 tasks grade
+      rules the instructions never state (Preference Model, 2026-10-19; on its fixed port Claude Sonnet
+      5.5 passes 89% vs 63%; 4.1's re-grading moved rates by under 3 pp), so
+      terminal-bench-4-1-pass-by-release understates capability and a stall
+      in it is weak evidence. Replace it with the fixed port if per-model results for it get
+      published.
+- [ ] **Released frontier vs METR's acceleration claim** (2026-11-06): METR judges Anthropic's
+      internal pace about 2x its 2024-25 rate (AECI, internal models); the released ECI frontier
+      shows none yet (18.3 -> 17.4 points per year around 2025-10-07). The task-horizon driver's pace
+      spread was kept (p10 = 1.36x the median pace). If the next releases sit well above the ECI
+      frontier trend (several points), refit the driver's pace and its spread.
 
 ## Owner decisions
 

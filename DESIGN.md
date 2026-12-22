@@ -93,7 +93,7 @@ evaluate) and warns when a current v6 milestone in a `used_by` does not name
 the driver in `basis.eta.calc`, or when a driver's `review_by` date (its fit
 expires, e.g. a proponent date in it passes) is past. A driver may also declare a
 `tripwire`: registered series of measured-minus-fitted gaps (e.g. task-horizon's
-`horizon-80-gap-*`, a measured horizon vs the ECI conversion, in doublings);
+`horizon-80-gap-*-v2`, a measured horizon vs the ECI conversion, in doublings);
 `check` and `driver-draws` warn "re-open the fit" while at least `min_series` of
 them sit beyond `threshold` on the same side for their last `consecutive`
 contiguous observations, ending at the latest observation among them.

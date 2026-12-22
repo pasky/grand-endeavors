@@ -89,17 +89,16 @@ If NO cached document of an event has substantive text about its subject (every 
 failed, or only a paywall / JS shell / error page / nav chrome came back), you may look
 for the obvious alternative primary source: the organisation's own press release or
 page, the paper itself, the official dataset/report page; else one reputable news report
-of the same event. Find URLs with the web-search skill
-(`/home/pasky/.pi/agent/packages/pi-amplike/skills/web-search/SKILL.md`), then fetch
-them ONLY with
+of the same event. Find URLs with your web search
+tool, then fetch them ONLY with
 
     cd {REPO} && uv run gather/reverify_legacy.py fetch-url {SECTION} <event-id> <url>
 
 which records the document in the cache (it prints the new doc numbers) and also tries
 Wayback captures. At most 3 alternative URLs per event. NEVER access archive.org /
-web.archive.org yourself (no curl, no visit-webpage, no fetch tools): the script
+web.archive.org yourself (no curl, no web fetch tool): the script
 serialises and throttles all archive.org access, and parallel access gets us blocked.
-Do not use visit-webpage or other fetchers for evidence at all; only fetch-url documents
+Do not use the web fetch tool or other fetchers for evidence at all; only fetch-url documents
 count. If the original source fetched fine but does not contain the claim, do not search
 for alternatives: the result is unverifiable or corrected on what the document does say.
 

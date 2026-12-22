@@ -12,27 +12,49 @@ _inputs:
 # _levels: per metric, the short names of a ladder metric's rungs, lowest first (value 1, 2, ...):
 # its tile shows the reached rung's name and the whole ladder (the registry definition, the tile's
 # tooltip, has the full criteria).
+_sources:   # per metric: the reader pages its value comes from (a tile shows them instead of a data file)
+  horizon-80-blended-v2: {ECI: "https://epoch.ai/eci", RLI: "https://remotelabor.ai/"}
+  horizon-50-blended-v2: {ECI: "https://epoch.ai/eci", RLI: "https://remotelabor.ai/"}
+  horizon-80-remote-rli: {RLI: "https://remotelabor.ai/"}
+  horizon-50-remote-rli: {RLI: "https://remotelabor.ai/"}
+  rli-automation-by-release: {RLI: "https://remotelabor.ai/"}
+# data-file sources (exact URL, or a prefix ending in /) -> the page a reader should land on
+_source_pages:
+  https://epoch.ai/data/benchmark_data.zip: https://epoch.ai/eci
+  https://metr.org/assets/benchmark_results_1_1.yaml: https://metr.org/time-horizons/
+  https://metr.org/assets/images/q4-2026-capability-update/: https://metr.org/blog/2026-11-20-q4-2026-capability-update/
+  https://gml.noaa.gov/webdata/ccgg/trends/co2/: https://gml.noaa.gov/ccgg/trends/
+  https://ghoapi.azureedge.net/api/WHOSIS_000002: https://www.who.int/data/gho/data/indicators/indicator-details/GHO/gho-ghe-hale-healthy-life-expectancy-at-birth
 _levels:
   ai-paper-venue-tier-max: [Workshop, Conference main track or journal, Top field journal, Nature or Science]
 robots-software:
-  horizon-80-blended: AI task horizon at 80% success, software and remote work blended
-  horizon-80-software-eci: AI software task horizon at 80% success (METR-equivalent, from ECI)
+  horizon-80-blended-v2: AI task horizon at 80% success, software and remote work blended
+  horizon-80-software-eci-v2: AI software task horizon at 80% success (METR-equivalent, from ECI)
   horizon-80-remote-rli: AI remote-work task horizon at 80% success (from the Remote Labor Index)
-  horizon-50-blended: AI task horizon at 50% success, software and remote work blended
-  horizon-50-software-eci: AI software task horizon at 50% success (METR-equivalent, from ECI)
+  horizon-50-blended-v2: AI task horizon at 50% success, software and remote work blended
+  horizon-50-software-eci-v2: AI software task horizon at 50% success (METR-equivalent, from ECI)
   horizon-50-remote-rli: AI remote-work task horizon at 50% success (from the Remote Labor Index)
   eci-frontier-by-release: Epoch Capabilities Index, by model release
   rli-automation-by-release: Remote Labor Index automation rate, by model release
   swe-marathon-h80-by-release: AI software task horizon at 80% success, measured on SWE-Marathon
   swe-marathon-h50-by-release: AI software task horizon at 50% success, measured on SWE-Marathon
-  horizon-80-gap-swe-marathon: "SWE-Marathon check: measured vs ECI-converted horizon, in doublings (0 = they agree)"
-  horizon-80-gap-metr: "METR check: measured vs ECI-converted horizon, in doublings (0 = they agree)"
+  horizon-80-gap-swe-marathon-v2: "SWE-Marathon check: measured vs ECI-converted horizon, in doublings (0 = they agree)"
+  horizon-80-gap-metr-v2: "METR check: measured vs ECI-converted horizon, in doublings (0 = they agree)"
+  metr-th2v-h80-by-release: AI task horizon at 80% success, measured by METR on its harder 2026 suite
+  horizon-80-gap-metr-th2-v2: "METR 2026-suite check: measured vs ECI-converted horizon, in doublings (0 = they agree)"
   terminal-bench-4-1-pass-by-release: "Terminal-Bench 4.1: best success rate (not part of ECI)"
   terminal-bench-4-pass-by-release: "Terminal-Bench 4.0: best success rate (not part of ECI)"
   aisi-cyber-h80-by-release: "UK AISI cyber task horizon at 80% success (2.5M-token cap; not METR-comparable)"
   metr-80-horizon-by-release: AI task horizon at 80% success, by model release
   metr-50-horizon-by-release: AI task horizon at 50% success, by model release
   metr-50-horizon-frontier: AI task horizon at 50% success, frontier as evaluated
+  # the first ECI calibration (retired after 2026-W44; Epoch's Bayesian ECI moved its models)
+  horizon-80-blended: AI task horizon at 80% success, software and remote work blended (first ECI calibration)
+  horizon-80-software-eci: AI software task horizon at 80% success (METR-equivalent, from ECI; first calibration)
+  horizon-50-blended: AI task horizon at 50% success, software and remote work blended (first ECI calibration)
+  horizon-50-software-eci: AI software task horizon at 50% success (METR-equivalent, from ECI; first calibration)
+  horizon-80-gap-swe-marathon: "SWE-Marathon check against the first ECI calibration, in doublings"
+  horizon-80-gap-metr: "METR check against the first ECI calibration, in doublings"
   ai-contribution-lines-merged-max: Largest AI-written contribution a person submitted and independent maintainers merged (lines)
   ai-submitted-lines-merged-max: Largest contribution an AI agent submitted and saw through review itself, merged by independent maintainers (lines)
   ai-paper-venue-tier-max: Most prestigious venue that has accepted an AI-generated paper

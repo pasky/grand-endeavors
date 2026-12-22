@@ -547,7 +547,7 @@ dl.basis dt{overflow-wrap:anywhere}
 .ser{display:flex;flex-wrap:wrap;gap:2px;margin:2px 0}.ser>span{border:1px solid var(--line);border-radius:4px;
 padding:0 5px;font-size:12px;text-align:right;line-height:1.35}.ser i{display:block;font-style:normal;font-size:10.5px;color:var(--mute)}
 .kst{margin:8px 0 2px;font-size:15px}p.why{margin:4px 0 8px}
-.about .md p{margin:6px 0}.about .md li{margin:3px 0}h4.ab{font-size:14px;color:var(--ink);margin:16px 0 4px}
+.about .md p{margin:6px 0}.about .md li{margin:3px 0}h4.ab{font-size:14px;color:var(--ink);margin:16px 0 4px}details.ab{margin:10px 0}details.ab>summary{font-size:14px;font-weight:600;color:var(--ink);cursor:pointer}
 .khead{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:14px;align-items:start;margin:6px 0}.khead .tiles{margin:0;grid-template-columns:1fr}.khead .kst{margin-top:0}
 @media (max-width:780px){.khead{grid-template-columns:1fr}}
 footer{margin:24px 0}.news{margin-top:10px}li.ev.ref,li.ev.more-ev{font-size:13px;padding:3px 0}
@@ -622,6 +622,25 @@ def _metric_labels() -> dict[str, dict[str, str]]:
 METRIC_LABELS = _metric_labels()
 METRIC_INPUTS: dict[str, list[str]] = METRIC_LABELS.pop("_inputs", None) or {}  # section -> fine-print metrics
 METRIC_LEVELS: dict[str, list[str]] = METRIC_LABELS.pop("_levels", None) or {}  # metric -> name of level 1, 2, ...
+# where a tile's "source" leads: a metric's own sources ({label: page}), else the reader page of a data-file
+# source (exact URL or URL prefix); the file itself stays linked as "data"
+METRIC_SOURCES: dict[str, dict[str, str]] = METRIC_LABELS.pop("_sources", None) or {}
+SOURCE_PAGES: dict[str, str] = METRIC_LABELS.pop("_source_pages", None) or {}
+
+
+def source_links(metric: str, source) -> str:
+    """The tile's source link(s): the metric's reader pages, else the page of its data file (and the file
+    as "data"), else the row's source as it is."""
+    page = SOURCE_PAGES.get(str(source)) or next(
+        (v for k, v in SOURCE_PAGES.items() if k.endswith("/") and str(source).startswith(k)), None)
+    if metric in METRIC_SOURCES:
+        out = " · ".join(link(u, lab) for lab, u in METRIC_SOURCES[metric].items())
+    elif page:
+        out = link(page, "source")
+    else:
+        return link(source, "source")
+    return out + (f' · {link(source, "data")}' if source and str(source) not in METRIC_SOURCES.get(metric, {}).values()
+                  and str(source) != page else "")
 
 
 def label_order(sec: str, rows: list) -> list:
@@ -781,7 +800,7 @@ def kpi_tile(db: sqlite3.Connection, k: sqlite3.Row, empty: str = "no data yet")
     body = (f'<div class="v" title="{esc(k["value_text"])} {esc(k["unit"])}">{esc(v)} <small>{esc(u)}</small></div>'
             + ladder_html(k["value_text"], k["metric"]) +
             f'<div class="d"><span title="published {esc(k["known_at"])}">{esc(fmt_period(k["obs"]))}</span> · '
-            f'{link(k["source"], "source")}{badge("legacy") if k["verification"] == "legacy" else ""}</div>')
+            f'{source_links(k["metric"], k["source"])}{badge("legacy") if k["verification"] == "legacy" else ""}</div>')
     if k["year_ago_obs"] is not None and k["unit"] != "doublings":  # monthly: the like-for-like change (the
         # seasonal cycle cancels); not for a gap series (a cross-check's residual has no year-on-year meaning)
         body += (f'<div class="c" title="{esc(fmt_period(k["year_ago_obs"]))}: {esc(k["year_ago_value_text"])}">'
@@ -1271,7 +1290,7 @@ def eta_chart(sec: str, items: list, by_topic: dict, seq: bool, as_of: dt.date) 
 
 
 def kpi_about_html(db, sec: str, about, tiles: dict, definition: str = "") -> tuple[str, set[str]]:
-    """framework.yaml kpi_about: markdown, or {summary, sections: [{title?, text?, chart?, metrics?}]}
+    """framework.yaml kpi_about: markdown, or {summary, sections: [{title?, text?, chart?, metrics?, fold?}]}
     (a chart id of views/kpi_charts.py; metrics = tiles shown with the section), opened by the
     KPI's framework definition (the headline tile names it; the precise wording folds here).
     Returns the folded explainer and the metrics it placed."""
@@ -1284,15 +1303,19 @@ def kpi_about_html(db, sec: str, about, tiles: dict, definition: str = "") -> tu
     as_of = D(db.execute("SELECT value FROM build_info WHERE key='as_of'").fetchone()[0])
     body = [f'<p class="kdef"><b>The KPI, as defined:</b> {md_inline(definition)}</p>'] if definition else []
     for part in about.get("sections") or []:
-        if part.get("title"):
-            body.append(f'<h4 class="ab">{md_inline(part["title"])}</h4>')
-        body.append(md_block(part.get("text")))
+        sec_body = [md_block(part.get("text"))]
         if (ch := part.get("chart")) and ch in kpi_charts.CHARTS:
-            body.append(kpi_charts.CHARTS[ch](db, as_of))
+            sec_body.append(kpi_charts.CHARTS[ch](db, as_of))
         ts = [tiles[m] for m in part.get("metrics") or [] if m in tiles]
         placed |= {t["metric"] for t in ts}
         if ts:
-            body.append('<div class="tiles">' + "".join(kpi_tile(db, t) for t in ts) + "</div>")
+            sec_body.append('<div class="tiles">' + "".join(kpi_tile(db, t) for t in ts) + "</div>")
+        if part.get("fold") and part.get("title"):   # a detail: folded under its title
+            body.append(f'<details class="ab"><summary>{md_inline(part["title"])}</summary>{"".join(sec_body)}</details>')
+            continue
+        if part.get("title"):
+            body.append(f'<h4 class="ab">{md_inline(part["title"])}</h4>')
+        body += sec_body
     summary = about.get("summary") or "What this measures and how it is judged"
     return (f'<details class="about"><summary>{md_inline(summary)}</summary>'
             f'<div class="more md">{"".join(body)}</div></details>'), placed

@@ -7,18 +7,25 @@ Epoch AI's ECI and the Remote Labor Index, plus the (discontinued) METR horizon 
 
 Usage:  uv run gather/collectors/robots_software.py --out FILE [--fixture DIR] [--today YYYY-MM-DD]
         uv run gather/collectors/robots_software.py --calibrate [--fixture DIR] [--write JSON]
-            refit the ECI -> METR calibration from the METR file and the current ECI file and
-            print it next to the frozen constants (a changed calibration is a NEW metric id);
+            refit the ECI -> METR calibration (the joint fit: METR's TH1.1 file and its 2026 suite,
+            METR2_URL) on the current ECI file and print it next to the frozen constants (a changed
+            calibration is a reviewed change of ECI_CAL, re-stated in place under the same ids);
             --write gather/collectors/robots_software_calibration.json keeps the pairs and the
             conversions' inputs for the dashboard's conversion charts
 
-The KPI (framework.yaml, metrics/kpi-assessment.csv) is horizon-80-blended: the geometric
+The KPI (framework.yaml, metrics/kpi-assessment.csv) is horizon-80-blended-v2: the geometric
 mean of two 80%-success task horizons in human-hours, both release-cohort series (the best
 among models RELEASED by the obs date, from the current file vintages):
-  horizon-80-software-eci    METR-equivalent software horizon converted from the Epoch
+  horizon-80-software-eci-v2 METR-equivalent software horizon converted from the Epoch
                              Capabilities Index frontier (eci-frontier-by-release)
   horizon-80-remote-rli      remote-freelance-work horizon converted from the Remote Labor
                              Index automation-rate frontier (rli-automation-by-release)
+The -v2 ids carry the current ECI calibration (CONVERSIONS): the second one from 2026-11-06, the
+joint one since 2026-12-20, applied in place (owner 2026-12-20: no new ids for a recalibration; the
+collector re-states every held date, so the series is the current calibration throughout). The
+first calibration's ids (no suffix: horizon-{50,80}-software-eci, horizon-{50,80}-blended,
+horizon-80-gap-*) are retired after 2026-W44 and no longer collected; their rows stay in the ledger.
+The RLI-only ids did not change.
 The same three at 50% success (horizon-50-*) are collected alongside, and so are directly
 measured horizons on SWE-Marathon (swe-marathon-h80/h50-by-release: METR's method on 20 long
 software tasks, gather/collectors/swe_marathon.py), the check on the ECI conversion at the
@@ -35,6 +42,14 @@ SOURCES
   https://metr.org/time-horizons/ ("Time Horizon 1.1"). METR stopped updating it (page
   changelog 2026-09-08: "no longer actively updated"; last model released 2026-04-07). It is
   still read because it is the (frozen) calibration source.
+  METR2_URL: the data (JSON) behind the per-model logistic-fit figure of METR's 2026-11-20
+  capability update (https://metr.org/blog/2026-11-20-q4-2026-capability-update/, Appendix B, "TH1.1
+  + TH2 Verifiable"): {"chart": "horizon_logistics/th1_1_and_new_set_verifiable", "panels": [{"tables":
+  [..., {"name": "logistic fits", "rows": [{model, released, logit_intercept,
+  logit_slope_per_ln_minute, horizon_minutes (50%), horizon_within_task_range}]}]}]}. METR published
+  no data file for its new suite (TH2: 36 harder tasks with human (score, time) thresholds, mostly
+  researcher-estimated); its time-horizons page and YAML stay TH1.1's. One URL per update (hashed
+  asset name): a new update is a reviewed change of METR2_URL.
   Format (YAML, parsed line-wise by `yaml_paths`, no dependency):
     benchmark_name: METR-Horizon-v1.1
     results:
@@ -45,18 +60,28 @@ SOURCES
           p80_horizon_length: {ci_high, ci_low, estimate}   minutes
         release_date: YYYY-MM-DD
 
-CONVERSIONS (frozen; changing one changes what the horizon ids mean -> new ids)
-  software: log2(METR horizon minutes) = a + b * ECI (ECI_CAL), one OLS fit per success level
-    over the 21 models in both METR's TH1.1 file and Epoch's ECI file (CALIBRATION_PAIRS; fitted
-    2026-10-16 on the ECI vintage of 2026-10-15): p50 4.415 ECI points per doubling, R^2 0.971,
-    residual sd 0.46 doublings; p80 4.492, R^2 0.966, 0.49. Frontier ECI above the top
-    calibration pair (156.76) is an extrapolation. METR's series is discontinued, so this
-    overlap will not grow; new calibration points must come from our own horizon fits (TODO.md).
+CONVERSIONS (frozen between reviewed recalibrations; --calibrate --write checks the file against them)
+  software: log2(METR horizon minutes) = a + b * ECI (ECI_CAL): the joint calibration (calibrate()),
+    one OLS fit per success level over METR's two suites with one slope and a level per suite:
+    the 20 models of its TH1.1 file (CALIBRATION_PAIRS) and the 15 of its 2026 suite (TH1.1 + TH2
+    verifiable logistic fits, METR2_URL), the conversion on the TH1.1 file's level (its human
+    times are measured; the 2026 suite's mostly estimated). Fitted 2026-12-20 on that day's ECI:
+    p80 4.869 ECI points per doubling, the 2026 suite's level -0.08 doublings, R^2 0.980, residual
+    sd 0.42; p50 4.803, -0.15, 0.982, 0.40. METR's measurements reach ECI ~169; a frontier above that
+    is an extrapolation. Each METR update (a new METR2_URL) is a reviewed recalibration.
+    History: the second calibration (2026-11-06 to 2026-12-19, the 20 TH1.1 pairs alone on the
+    2026-11-05 vintage: p50 4.735, p80 4.803 ECI points per doubling; 6% higher at the 2026-12-20
+    frontier; data ledger/audits/2026-12-20-joint-calibration). The first calibration (ids without -v2; fitted 2026-10-16 on the 2026-10-15
+    vintage, 21 pairs: p50 4.415, p80 4.492 ECI points per doubling) no longer matches ECI's
+    scale. Epoch's Bayesian method (2026-11-04) lowered the 2023-24 calibration models (GPT-4
+    -3.9 points) and raised most 2025-26 ones (up to +1.6) while leaving the frontier within ~1
+    point: 4.45 -> 4.80 ECI points per doubling over the same 20 pairs, a frontier 80% horizon
+    0.32 doublings lower. GPT-5.3 Codex (the first fit's top pair, 4 benchmarks) had left the ECI
+    file before that (gone by 2026-11-03); alone it would have steepened the line (4.49 -> 4.38),
+    so the flattening is the Bayesian method's (data ledger/audits/2026-11-06-eci-bayesian).
     ECI is a general index (maths, knowledge, games, software, professional work) whose inputs
-    include METR's horizons and RLI themselves; refitting ECI without them moves no model by more
-    than 0.22 points (data ledger/audits/2026-10-18-eci-overlap). Only GPT-5.3 Codex matters: it
-    has 4 ECI benchmarks, one of them METR, and dropping that pair gives 4.38 ECI points per
-    doubling and a frontier horizon 14% higher (within the prediction error).
+    include METR's horizons and RLI themselves; refitting ECI without them moved no model by more
+    than 0.22 points (data ledger/audits/2026-10-18-eci-overlap, on the earlier ECI method).
   remote work: METR's method for benchmarks with only an overall score ("How Does Time
     Horizon Vary Across Domains?", METR 2025-07-14): P(success on a task of human length t)
     = 1 / (1 + exp(-BETA * (log2 h - log2 t))) with METR's average slope BETA = 0.6 per
@@ -72,7 +97,7 @@ CONVERSIONS (frozen; changing one changes what the horizon ids mean -> new ids)
     component changed, from the first date both exist.
 
 CROSS-CHECKS (not KPI inputs; the task-horizon driver's tripwire in data drivers.yaml reads the gaps)
-  horizon-80-gap-swe-marathon / -metr: per month (obs YYYY-MM, as of the month end or today), the
+  horizon-80-gap-swe-marathon-v2 / -metr-v2: per month (obs YYYY-MM, as of the month end or today), the
     mean over the source's frontier models of log2(measured 80% horizon) - log2(the ECI-converted
     80% horizon of the same model), in doublings. Frontier models = models measured by the source
     (SWE-Marathon: best configuration by h80; METR: its TH1.1 file, models mapped to ECI names in
@@ -84,14 +109,29 @@ CROSS-CHECKS (not KPI inputs; the task-horizon driver's tripwire in data drivers
   terminal-bench-4-1-pass-by-release: release-cohort frontier of the Terminal-Bench 4.1 resolution
     rate (%, any agent/effort configuration; terminal_bench.py). Its expert time estimates do not
     predict failures (checked on 4.0 and again on 4.1's grading), so it gives no horizon, only an
-    independent (non-ECI) pace signal. It replaced terminal-bench-4-pass-by-release (4.0,
-    retired after 2026-W45; the leaderboard page no longer serves it):
-    4.1 re-graded the same trials, so the 4.0 rows stay as they were and are not re-stated.
+    independent (non-ECI) pace signal, and a distorted one: 41 of 65 of the 4.0 tasks grade rules the
+    instructions never state (Preference Model, 2026-10-19; on its fixed port Claude Sonnet 5.5
+    passes 89% vs 63%) and 4.1's re-grading moved rates by under 3 pp, so its rates understate
+    capability and a stall in them is weak evidence. It replaced terminal-bench-4-pass-by-release
+    (4.0, retired after 2026-W45; the leaderboard page no longer serves it): 4.1 re-graded the same
+    trials, so the 4.0 rows stay as they were and are not re-stated.
+  metr-th2v-h80-by-release / horizon-80-gap-metr-th2-v2: METR's 2026 suite (METR2_URL), release-cohort
+    frontier of the 80% horizons of its per-model logistic fits on TH1.1 + TH2 verifiable (15 models
+    to Claude Opus 5.5 and GPT-6 Astra in the 2026-11-20 update, all within the task range; a fit
+    outside it fails loudly), and their monthly gap against the conversion like the gaps above
+    (models mapped to ECI names, METR2_ECI_NAMES where they differ; a model without an ECI score drops
+    out). In-sample since the joint calibration (2026-12-20), like the TH1.1 gap: the gap includes
+    the suite's level offset (-0.08 doublings at 80%); out-of-sample at METR's next update, before
+    it enters a recalibration (data ledger/audits/2026-11-21-metr-q4-update, 2026-12-20-joint-calibration).
+    METR's new fits on TH1.1 alone run ~0.5 doublings above the TH1.1 file; the harder TH2 tasks
+    bring the suite back to about its level.
   Other candidate horizon sources, checked and rejected: data ledger/audits/2026-10-18-horizon-sources.
-  Calibration lab effects at 80% (recorded, not applied; 2026-10-17): mean residual of the 21
-  calibration pairs Anthropic +0.19 +- 0.18 doublings (8 models), OpenAI -0.16 +- 0.14 (11),
-  Google +0.13 (2); at 50% Anthropic +0.39 +- 0.12, OpenAI -0.24 +- 0.10 (Epoch, 2025-12-12:
-  ECI underpredicted Claude horizons by ~30%).
+  Calibration lab effects (recorded, not applied): mean residual of the second calibration's 20
+  pairs at 80% Anthropic +0.04 +- 0.17 doublings (8 models), OpenAI -0.05 +- 0.15 (10), Google
+  +0.07 (2); at 50% Anthropic +0.26 +- 0.11, OpenAI -0.14 +- 0.11, Google -0.31. The first
+  calibration's were larger (80%: Anthropic +0.19, OpenAI -0.16; 50%: +0.39, -0.24; Epoch,
+  2025-12-12: ECI underpredicted Claude horizons by ~30%); the Bayesian ECI raised several Claude
+  calibration models (Opus 4.5 +1.6 points, Opus 4.1 +0.8).
 
 SERIES CHOICES
   - obs = the model's release date (the files have no evaluation dates): "best among models
@@ -116,6 +156,7 @@ import argparse
 import csv
 import datetime as dt
 import io
+import json
 import math
 import os
 import re
@@ -135,8 +176,9 @@ EPOCH_URL = "https://epoch.ai/data/benchmark_data.zip"
 ECI_MEMBER = "epoch_capabilities_index/eci_scores.csv"
 RLI_MEMBER = "rli_external.csv"
 ECI, RLI = "eci-frontier-by-release", "rli-automation-by-release"
-SOFTWARE, REMOTE, BLEND = "horizon-50-software-eci", "horizon-50-remote-rli", "horizon-50-blended"
-SOFTWARE80, REMOTE80, BLEND80 = "horizon-80-software-eci", "horizon-80-remote-rli", "horizon-80-blended"
+# -v2: the second ECI calibration (ECI_CAL); the RLI series do not depend on it and keep their ids
+SOFTWARE, REMOTE, BLEND = "horizon-50-software-eci-v2", "horizon-50-remote-rli", "horizon-50-blended-v2"
+SOFTWARE80, REMOTE80, BLEND80 = "horizon-80-software-eci-v2", "horizon-80-remote-rli", "horizon-80-blended-v2"
 # horizon metric -> (component kind, success level); the blends combine the two kinds at one level
 HORIZONS = {SOFTWARE: ("software", "p50"), REMOTE: ("remote", "p50"), BLEND: ("blend", "p50"),
             SOFTWARE80: ("software", "p80"), REMOTE80: ("remote", "p80"), BLEND80: ("blend", "p80")}
@@ -144,12 +186,19 @@ ECI_START = "2023-03-14"
 SWE80, SWE50 = "swe-marathon-h80-by-release", "swe-marathon-h50-by-release"
 SWE_VERSION = "v1.1"   # the suite the swe-marathon-* ids measure; another version = new ids
 # cross-checks of the frozen ECI calibration (the task-horizon driver's tripwire, data drivers.yaml)
-GAP_SWE, GAP_METR = "horizon-80-gap-swe-marathon", "horizon-80-gap-metr"
+GAP_SWE, GAP_METR = "horizon-80-gap-swe-marathon-v2", "horizon-80-gap-metr-v2"
 GAP_WINDOW = 5   # ECI points below the month's ECI frontier that still count as frontier (~1 doubling)
 TB41 = terminal_bench.ID   # terminal-bench-4-pass-by-release (4.0) retired after 2026-W45
+# METR's new-suite horizons (TH1.1 + TH2 verifiable; module doc, CROSS-CHECKS): the data behind one
+# figure of its 2026-11-20 capability update. A later METR update is a new URL: a reviewed change here.
+METR2_URL = "https://metr.org/assets/images/q4-2026-capability-update/38489df50654d5c6.json"
+METR2_CHART = "horizon_logistics/th1_1_and_new_set_verifiable"
+METR2_ECI_NAMES = {"GPT-4o": "GPT-4o (May 2024)"}   # METR's model name -> Epoch's, where they differ
+METR2, GAP_METR2 = "metr-th2v-h80-by-release", "horizon-80-gap-metr-th2-v2"
 
 # METR TH1.1 model id -> Epoch ECI model name (models in both files; Mythos Preview, GPT-5.1
-# Codex Max and pre-2023 models have no ECI score).
+# Codex Max, GPT-5.3 Codex (in the ECI file until at least 2026-10-18, gone by 2026-11-03) and
+# pre-2023 models have no ECI score).
 CALIBRATION_PAIRS = {
     "gpt_4": "GPT-4 (Mar 2023)", "gpt_4_1106_inspect": "GPT-4 Turbo (Nov 2023)",
     "claude_3_opus_inspect": "Claude 3 Opus", "gpt_4_turbo_inspect": "GPT-4 Turbo (Apr 2024)",
@@ -158,13 +207,14 @@ CALIBRATION_PAIRS = {
     "o1_inspect": "o1", "claude_3_7_sonnet_inspect": "Claude 3.7 Sonnet", "o3_inspect": "o3",
     "claude_4_opus_inspect": "Claude Opus 4", "claude_4_1_opus_inspect": "Claude Opus 4.1",
     "gpt_5_2025_08_07_inspect": "GPT-5", "gemini_3_pro": "Gemini 3 Pro", "claude_opus_4_5_inspect": "Claude Opus 4.5",
-    "gpt_5_2": "GPT-5.2", "claude_opus_4_6_inspect": "Claude Opus 4.6", "gpt_5_3_codex": "GPT-5.3 Codex",
+    "gpt_5_2": "GPT-5.2", "claude_opus_4_6_inspect": "Claude Opus 4.6",
     "gemini_3_1_pro": "Gemini 3.1 Pro", "gpt_5_4": "GPT-5.4",
 }
 # log2(METR horizon minutes) = a + b * ECI, per success level (see --calibrate)
-ECI_CAL = {"p50": (-26.366541, 0.226507), "p80": (-28.242299, 0.222614)}
-ECI_CAL_FITTED = "2026-10-16"   # on the ECI vintage of 2026-10-15 (the module doc)
+ECI_CAL = {"p50": (-23.698651, 0.208191), "p80": (-25.720079, 0.205392)}
+ECI_CAL_FITTED = "2026-12-20"   # joint fit on the ECI vintage of 2026-12-20 (the module doc)
 BETA = 0.6
+RLI_ADOPTED = "2026-10-16"   # the RLI conversion (BETA, RLI_HIST): unchanged by the ECI refit
 CALIBRATION_JSON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "robots_software_calibration.json")
 RLI_HIST = {"log10_lo": -0.31, "log10_hi": 2.43, "counts": [1, 9, 5, 10, 38, 36, 31, 27, 14, 16, 8, 4],
             "extremes_h": [0.2, 450.0]}
@@ -335,35 +385,108 @@ def rli_hours80(rate_pct) -> float | None:
     return None if h is None else h * 2 ** (-math.log(4) / BETA)
 
 
-def calibrate(metr_models: list[dict], eci: list[dict], q: str = "p50") -> dict:
-    """OLS of log2(METR q-horizon minutes) on ECI over CALIBRATION_PAIRS present in both files;
-    pred_se(eci) = the standard error of a new model's log2 horizon at that ECI (doublings)."""
+def _inv3(m: list[list[float]]) -> list[list[float]]:
+    """Inverse of a 3x3 matrix (the joint calibration's normal equations)."""
+    (a, b, c), (d, e, f), (g, h, k) = m
+    det = a * (e * k - f * h) - b * (d * k - f * g) + c * (d * h - e * g)
+    adj = [[e * k - f * h, c * h - b * k, b * f - c * e],
+           [f * g - d * k, a * k - c * g, c * d - a * f],
+           [d * h - e * g, b * g - a * h, a * e - b * d]]
+    return [[x / det for x in row] for row in adj]
+
+
+def calibration_points(metr_models: list[dict], eci: list[dict], q: str, metr2: list[dict]) -> list[tuple]:
+    """[(model, suite, ECI, log2 METR q-horizon minutes)]: suite 0 = METR's TH1.1 file (CALIBRATION_PAIRS),
+    1 = its 2026 suite (metr2_fits, mapped by METR2_ECI_NAMES; models without an ECI score drop out)."""
     by_id = {m["id"]: m for m in metr_models if q in m}
     by_name = {m["id"]: float(m["value"]) for m in eci}
-    pts = [(by_name[e], math.log2(by_id[mid][q]["estimate"]))
+    pts = [(mid, 0, by_name[e], math.log2(by_id[mid][q]["estimate"]))
            for mid, e in CALIBRATION_PAIRS.items() if mid in by_id and e in by_name]
+    h = {"p80": "h80", "p50": "h50"}[q]
+    pts += [(f["id"], 1, by_name[e], math.log2(f[h] * 60)) for f in metr2
+            if (e := METR2_ECI_NAMES.get(f["id"], f["id"])) in by_name]
+    return pts
+
+
+def calibrate(metr_models: list[dict], eci: list[dict], q: str = "p50", metr2: list[dict] = ()) -> dict:
+    """The joint calibration: OLS of log2(METR q-horizon minutes) on ECI over both METR suites with one
+    slope and a level per suite (calibration_points), the conversion on the TH1.1 file's level: a, b;
+    offset = the 2026 suite's level minus it (doublings); pred_se(eci) = the standard error of a new
+    model's log2 horizon at that ECI on the TH1.1 level (doublings). Without metr2: the TH1.1 file alone."""
+    pts = calibration_points(metr_models, eci, q, metr2)
+    n0, n1 = sum(1 for p in pts if p[1] == 0), sum(1 for p in pts if p[1] == 1)
+    if n0 < 10:
+        raise SystemExit(f"calibration: only {n0} METR/ECI pairs found")
+    X = [[1.0 - g, float(g), x] for _, g, x, _ in pts] if n1 else [[1.0, 0.0, x] for _, g, x, _ in pts]
+    y = [v for *_, v in pts]
+    k = 3 if n1 else 2
+    cols = [0, 1, 2] if n1 else [0, 2]
+    xtx = [[sum(r[i] * r[j] for r in X) for j in cols] for i in cols]
+    if k == 2:
+        det = xtx[0][0] * xtx[1][1] - xtx[0][1] * xtx[1][0]
+        inv = [[xtx[1][1] / det, -xtx[0][1] / det], [-xtx[1][0] / det, xtx[0][0] / det]]
+    else:
+        inv = _inv3(xtx)
+    xty = [sum(r[i] * v for r, v in zip(X, y)) for i in cols]
+    beta = [sum(inv[i][j] * xty[j] for j in range(k)) for i in range(k)]
+    fit = lambda r: sum(beta[i] * r[c] for i, c in enumerate(cols))
+    res = [v - fit(r) for r, v in zip(X, y)]
     n = len(pts)
-    if n < 10:
-        raise SystemExit(f"calibration: only {n} METR/ECI pairs found")
-    mx, my = sum(x for x, _ in pts) / n, sum(y for _, y in pts) / n
-    sxx = sum((x - mx) ** 2 for x, _ in pts)
-    b = sum((x - mx) * (y - my) for x, y in pts) / sxx
-    a = my - b * mx
-    res = [y - a - b * x for x, y in pts]
-    sd = math.sqrt(sum(r * r for r in res) / (n - 2))
-    return {"n": n, "a": a, "b": b, "eci_per_doubling": 1 / b, "resid_sd": sd,
-            "pred_se": lambda e: sd * math.sqrt(1 + 1 / n + (e - mx) ** 2 / sxx),
-            "r2": 1 - sum(r * r for r in res) / sum((y - my) ** 2 for _, y in pts),
-            "top_eci": max(x for x, _ in pts)}
+    sd = math.sqrt(sum(e * e for e in res) / (n - k))
+    a, b = beta[0], beta[-1]
+    my = sum(y) / n
+
+    def pred_se(e: float) -> float:
+        x0 = [1.0, 0.0, e] if k == 3 else [1.0, e]
+        return sd * math.sqrt(1 + sum(x0[i] * inv[i][j] * x0[j] for i in range(k) for j in range(k)))
+    return {"n": n0, "n_metr2": n1, "a": a, "b": b, "offset": beta[1] - beta[0] if k == 3 else 0.0,
+            "eci_per_doubling": 1 / b, "resid_sd": sd, "pred_se": pred_se,
+            "r2": 1 - sum(e * e for e in res) / sum((v - my) ** 2 for v in y),
+            "top_eci": max(x for _, _, x, _ in pts)}
+
+
+def metr2_fits(text: str) -> list[dict]:
+    """[{id, release, h80, h50 (hours)}] of METR's per-model logistic fits on TH1.1 + TH2 verifiable:
+    P(success at length t minutes) = sigma(intercept + slope * ln t), q-horizon = exp((logit q - intercept)
+    / slope). Another chart, no fits, or a fit whose success does not fall with length fails loudly."""
+    try:
+        d = json.loads(text)
+    except ValueError:
+        raise SystemExit(f"{METR2_URL}: not JSON")
+    if d.get("chart") != METR2_CHART:
+        raise SystemExit(f"{METR2_URL}: chart {d.get('chart')!r}, expected {METR2_CHART!r}")
+    fits = [r for p in d.get("panels", []) for t in p.get("tables", []) if t.get("name") == "logistic fits"
+            for r in t.get("rows", [])]
+    if not fits:
+        raise SystemExit(f"{METR2_URL}: no logistic fits")
+    out = []
+    for r in fits:
+        try:
+            b0, b1 = float(r["logit_intercept"]), float(r["logit_slope_per_ln_minute"])
+            dt.date.fromisoformat(r["released"])
+            name, in_range = r["model"], r["horizon_within_task_range"]
+        except (KeyError, TypeError, ValueError) as e:
+            raise SystemExit(f"{METR2_URL}: malformed logistic fit {r!r} ({e})")
+        if not b1 < 0:
+            raise SystemExit(f"{METR2_URL}: {name}: success does not fall with task length (slope {b1})")
+        if in_range is not True:   # extrapolated past the suite's longest task: no measurement
+            raise SystemExit(f"{METR2_URL}: {name}: 50% horizon outside the task range; review before using it")
+        if any(o["id"] == name for o in out):
+            raise SystemExit(f"{METR2_URL}: {name}: two logistic fits")
+        out.append({"id": name, "release": r["released"], "h80": math.exp((math.log(4) - b0) / b1) / 60,
+                    "h50": math.exp(-b0 / b1) / 60})
+    return out
 
 
 # --- collection --------------------------------------------------------------------------------------
 def collect(fixture: str | None, today: dt.date, collector: str, existing=()) -> list[dict]:
     reg = common.registry(SECTION)
     rows = []
-    held = {}   # metric -> obs dates already in the ledger
+    held = {}   # metric -> obs dates already in the ledger (a value withdrawn by hand no longer holds a date)
+    gone = {(r["metric"], r["obs"], r.get("value")) for r in existing if r.get("verification") == "withdrawn"}
     for r in existing:
-        held.setdefault(r["metric"], set()).add(r["obs"])
+        if r.get("verification") != "withdrawn" and (r["metric"], r["obs"], r.get("value")) not in gone:
+            held.setdefault(r["metric"], set()).add(r["obs"])
 
     def add(metric, obs, value, places, source, note):
         rows.append(common.row(reg, metric, obs, common.round_half_up(value, places), source, note,
@@ -418,14 +541,21 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
         for metric, q in ((SWE80, "h80"), (SWE50, "h50")):
             swm[metric].append({"id": model, "release": rel, "value": Decimal(repr(f[q])), "ci": ci})
 
+    # METR's new suite: 80% horizons of its per-model logistic fits (metr2_fits)
+    m2 = metr2_fits(common.fetch(METR2_URL, fixture))
+    metr2 = [{"id": f["id"], "release": f["release"], "value": Decimal(repr(f["h80"])),
+              "ci": f"; 50% horizon {f['h50']:.1f} h; release date per METR"} for f in m2]
+
     # cross-checks of the calibration: monthly gaps (measured - converted), Terminal-Bench 4.1 rates
     eci_all = [(m["release"], float(m["value"])) for m in eci_models(files[ECI_MEMBER])]
     eci_of = {m["id"]: float(m["value"]) for m in eci_models(files[ECI_MEMBER])}
     measured = {
+        GAP_METR2: [(f["id"], f["release"], eci_of[e], f["h80"]) for f in m2
+                    if (e := METR2_ECI_NAMES.get(f["id"], f["id"])) in eci_of],
         GAP_SWE: [(m["id"], m["release"], eci_of[m["id"]], float(m["value"])) for m in swm[SWE80] if m["id"] in eci_of],
         GAP_METR: [(mid, m["release"], eci_of[CALIBRATION_PAIRS[mid]], m["p80"]["estimate"] / 60) for m in ms
                    if "p80" in m and (mid := m["id"]) in CALIBRATION_PAIRS and CALIBRATION_PAIRS[mid] in eci_of]}
-    src_of = {GAP_SWE: swe_marathon.INDEX_URL, GAP_METR: URL}
+    src_of = {GAP_SWE: swe_marathon.INDEX_URL, GAP_METR: URL, GAP_METR2: METR2_URL}
     for metric, pts in measured.items():
         gaps = gap_months(pts, eci_all, today)
         for obs, (g, pool) in gaps.items():
@@ -441,7 +571,8 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
            "ci": f"; {r['n_trials']} trials, 95% CI +-{r['ci95']} pp"} for r in
           terminal_bench.rows(common.fetch(terminal_bench.URL, os.path.join(fixture, "tbench") if fixture else None))]
 
-    series = {ECI: eci, RLI: rli, SWE80: steps(swm[SWE80]), SWE50: steps(swm[SWE50]), TB41: steps(tb)}
+    series = {ECI: eci, RLI: rli, SWE80: steps(swm[SWE80]), SWE50: steps(swm[SWE50]), TB41: steps(tb),
+              METR2: steps(metr2)}
     for metric, (kind, q) in HORIZONS.items():
         if kind != "blend":
             series[metric] = eci if kind == "software" else rli_h
@@ -455,7 +586,7 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
         parts = [at(eci, when), at(rli_h, when)] if kind == "blend" else [at(series[metric], when)]
         if None in parts:
             src = (swe_marathon.INDEX_URL if metric in (SWE80, SWE50) else terminal_bench.URL if metric == TB41
-                   else EPOCH_URL)
+                   else METR2_URL if metric == METR2 else EPOCH_URL)
             raise SystemExit(f"{metric} {obs}: held in the ledger, but no model of the current "
                              f"{src} vintage covers that date (withdraw the rows by hand)")
         m = parts[0]
@@ -465,6 +596,10 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
         elif metric in (SWE80, SWE50):
             add(metric, obs, m["value"], 3, swe_marathon.INDEX_URL,
                 f"{tag} best by release date: {m['id']} (best configuration by h80{m['ci']})")
+        elif metric == METR2:
+            add(metric, obs, m["value"], 3, METR2_URL,
+                f"{tag} best by release date: {m['id']} (METR's logistic fit on TH1.1 + TH2 verifiable, 80% "
+                f"success{m['ci']})")
         elif metric == TB41:
             add(metric, obs, m["value"], 2, terminal_bench.URL,
                 f"{tag} best Terminal-Bench 4.1 resolution rate by model release date: {m['id']}, released "
@@ -483,7 +618,7 @@ def collect(fixture: str | None, today: dt.date, collector: str, existing=()) ->
     first = max(eci[0]["release"], rli_h[0]["release"])
     for b in (BLEND, BLEND80):
         new[b] = sorted({d for d in new[ECI] + [m["release"] for m in rli_h] if d >= first})
-    for metric in (ECI, RLI, *HORIZONS, SWE80, SWE50, TB41):
+    for metric in (ECI, RLI, *HORIZONS, SWE80, SWE50, TB41, METR2):
         for obs in new[metric]:
             emit(metric, obs, dt.date.fromisoformat(obs), True)
         for obs in sorted(held.get(metric, set()) - set(new[metric])):
@@ -522,42 +657,50 @@ def main() -> int:
     a = ap.parse_args()
     _, ms = models(common.fetch(URL, a.fixture))
     eci = eci_models(epoch_members(common.fetch_bytes(EPOCH_URL, a.fixture))[ECI_MEMBER])
-    top = max(eci, key=lambda m: m["value"])
+    m2 = metr2_fits(common.fetch(METR2_URL, a.fixture))
+    top = float(max(eci, key=lambda m: m["value"])["value"])
+    fits = {}
     for q in ECI_CAL:
-        c = calibrate(ms, eci, q)
-        print(f"{q} pairs {c['n']}: a {c['a']:.6f} b {c['b']:.6f} ({c['eci_per_doubling']:.3f} ECI per doubling), "
-              f"R^2 {c['r2']:.3f}, residual sd {c['resid_sd']:.3f} doublings, top pair ECI {c['top_eci']:.2f}; "
-              f"prediction se at the frontier ECI {float(top['value']):.2f}: {c['pred_se'](float(top['value'])):.3f} doublings")
+        old = calibrate(ms, eci, q)
+        c = fits[q] = calibrate(ms, eci, q, m2)
+        print(f"{q} joint fit, {c['n']} TH1.1 pairs + {c['n_metr2']} 2026-suite models: a {c['a']:.6f} b {c['b']:.6f} "
+              f"({c['eci_per_doubling']:.3f} ECI per doubling), 2026-suite level {c['offset']:+.3f} doublings, "
+              f"R^2 {c['r2']:.3f}, residual sd {c['resid_sd']:.3f}, top ECI {c['top_eci']:.2f}; prediction se at "
+              f"the frontier ECI {top:.2f}: {c['pred_se'](top):.3f} doublings")
+        print(f"  TH1.1 file alone: a {old['a']:.6f} b {old['b']:.6f}, prediction se {old['pred_se'](top):.3f}")
         print(f"  frozen: a {ECI_CAL[q][0]:.6f} b {ECI_CAL[q][1]:.6f}")
     if a.write:
-        import json
         by_id = {m["id"]: m for m in ms}
         by_name = {m["id"]: m for m in eci}
         pairs = [{"metr_id": mid, "eci_model": e, "eci": float(by_name[e]["value"]), "release": by_id[mid]["release"],
                   "metr_p80_min": by_id[mid]["p80"]["estimate"], "metr_p50_min": by_id[mid]["p50"]["estimate"]}
                  for mid, e in CALIBRATION_PAIRS.items() if mid in by_id and e in by_name
                  and "p80" in by_id[mid] and "p50" in by_id[mid]]
-        fits = {q: {k: v for k, v in calibrate(ms, eci, q).items() if k != "pred_se"} for q in ECI_CAL}
-        # the file draws the frozen line through these pairs: write it only while they still give that line
-        # (an ECI refit that moves it is a review of the calibration and new metric ids, not a new file)
-        drift = [q for q, f in fits.items() if f["n"] != len(CALIBRATION_PAIRS)
+        metr2 = [{"model": f["id"], "eci": float(by_name[e]["value"]), "release": f["release"],
+                  "metr2_p80_min": f["h80"] * 60, "metr2_p50_min": f["h50"] * 60} for f in m2
+                 if (e := METR2_ECI_NAMES.get(f["id"], f["id"])) in by_name]
+        # the file draws the frozen line through these points: write it only while they still give that line
+        # (an ECI refit that moves it is a review of the calibration, not a new file)
+        drift = [q for q, f in fits.items() if f["n"] != len(CALIBRATION_PAIRS) or f["n_metr2"] != len(metr2)
                  or abs(f["a"] - ECI_CAL[q][0]) > 1e-6 or abs(f["b"] - ECI_CAL[q][1]) > 1e-6]
         if drift:
             raise SystemExit(f"--write: the refit ({', '.join(drift)}) differs from the frozen calibration; "
-                             f"keep {a.write} as it is and review the calibration (new metric ids)")
+                             f"keep {a.write} as it is and review the calibration")
         out = {"about": "robots-software horizon conversions (robots_software.py): the frozen ECI -> METR "
-                        "calibration (fitted on that date) with its pairs (METR TH1.1 x Epoch ECI, the ECI values "
-                        "as of pairs_vintage; refit = their fit, which must equal the frozen one), and the RLI "
-                        "conversion's inputs. Written by --calibrate --write; the dashboard draws the conversion "
-                        "charts from it.",
+                        "calibration (fitted on that date: METR's TH1.1 file and its 2026 suite, one slope, a level "
+                        "per suite, the TH1.1 level used) with its points (the ECI values as of pairs_vintage; refit = "
+                        "their fit, which must equal the frozen one), and the RLI conversion's inputs. Written by "
+                        "--calibrate --write; the dashboard draws the conversion charts from it.",
                "fitted": ECI_CAL_FITTED, "pairs_vintage": str(dt.date.today()),
-               "eci_cal": {q: {"a": ab[0], "b": ab[1]} for q, ab in ECI_CAL.items()}, "refit": fits,
-               "pairs": sorted(pairs, key=lambda p: p["eci"]),
-               "rli": {"beta": BETA, "hist": RLI_HIST, "h50_per_h80": 2 ** (math.log(4) / BETA)}}
+               "eci_cal": {q: {"a": ab[0], "b": ab[1]} for q, ab in ECI_CAL.items()},
+               "refit": {q: {k: v for k, v in f.items() if k != "pred_se"} for q, f in fits.items()},
+               "pairs": sorted(pairs, key=lambda p: p["eci"]), "metr2": sorted(metr2, key=lambda p: p["eci"]),
+               "rli": {"fitted": RLI_ADOPTED, "beta": BETA, "hist": RLI_HIST,
+                       "h50_per_h80": 2 ** (math.log(4) / BETA)}}
         with open(a.write, "w", encoding="utf-8") as f:
             json.dump(out, f, indent=1)
             f.write("\n")
-        print(f"wrote {a.write}: {len(pairs)} pairs")
+        print(f"wrote {a.write}: {len(pairs)} TH1.1 pairs, {len(metr2)} 2026-suite models")
     return 0
 
 
