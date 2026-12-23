@@ -87,6 +87,11 @@ data: github.com/pasky/grand-endeavors-data (`./data`).
       deterministic collectors already run daily (`gather/collect.sh`, systemd user
       timer, DESIGN.md §4a), and so do the site refresh and the data push; stale
       assessments are re-judged weekly (`gather/reassess.sh`, §4a).
+- [ ] **Event headlines** (found in the 2026-12-23 site redesign): claims run to 500–950 characters and
+      have no headline, so the site derives one by cutting the claim (`explore.py headline()`), which
+      often ends mid-thought or opens with a list of authors. Fix: an optional `headline` field (about
+      12 words, plain) written at gather intake and checked with the claim; backfill significance-3
+      events first. A ledger schema change: owner's call.
 - [ ] A hosted Datasette (`datasette publish`); the dashboard itself is published
       (pasky.or.cz/grand-endeavors/ = `build/`) and linked from the round-ups'
       Quick Reference.

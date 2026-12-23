@@ -1,0 +1,128 @@
+# The site's short labels: the first thing a reader sees of each target, before they open it.
+# Display only: the definitions that count are framework.yaml's (shown once a target is opened);
+# nothing in the pipeline reads this file. A target without an entry here falls back to its
+# framework description.
+#
+# <section>:
+#   nav: name in the top bar (one or two words)
+#   question: what the endeavor comes down to, one line under its title
+#   measure: what the KPI's number is, in plain words (it stands next to the number)
+#   no_value: shown instead of the number while there is none
+#   milestones / challenges: slug -> what it is, in at most ~8 words, no full stop
+
+home:   # the home page's heading (the site's name is in the top bar)
+  title: Are we on track?
+  lead: >-
+    We follow humanity's five biggest R&D projects: the numbers that matter, the milestones
+    ahead and the problems still in the way.
+
+robots-and-automation:
+  nav: AI & Robots
+  question: How much of our work can machines do?
+
+robots-software:
+  question: How much work can AI do on its own?
+  measure: Longest task AI reliably does alone, in human working time
+  milestones:
+    the-linux-kernel-patch: AI's 10,000-line patch accepted into Linux
+    the-nature-author: AI's own research accepted by Nature or Science
+    the-10m-solopreneur: One-person, AI-run company makes $10M yearly revenue
+  challenges:
+    reliability: Fewer made-up facts and compounding errors
+    agency: Planning and self-correcting over long tasks
+    continuous-learning: Learning from experience on the job
+    novelty: Original ideas, not remixes
+
+robots-hardware:
+  question: Can robots take over physical work?
+  measure: General-purpose robots in live workplaces
+  milestones:
+    robotaxi-saturation: Robotaxis outnumber human-driven taxis in a big city
+    the-wozniak-test: A robot makes coffee in a stranger's home
+    the-fukushima-test: A robot makes a critical repair in a disaster zone
+    the-blue-collar-shift: A general-purpose robot works full shifts for a month
+    the-dark-line: General-purpose robots alone run a line for a week
+  challenges:
+    dexterous-manipulation: Hands as capable as ours
+    generalization: Coping with new tasks and places
+    power-efficiency-cost: A full shift on one charge, at a viable price
+
+rockets:
+  nav: Space
+  question: Can space become affordable?
+  measure: Cheapest listed price to low Earth orbit
+  milestones:
+    the-deluge: 100,000 tonnes to orbit in one year
+    the-export: Goods made in space sell regularly on Earth
+    the-homestead: A crewed base lives off local resources for a year
+  challenges:
+    radiation-shielding: Protecting crews on months-long deep-space flights
+    closed-loop-life-support: Years without resupply from Earth
+    isru-at-scale: Making fuel and oxygen from local resources
+
+fusion:
+  nav: Energy
+  question: Can energy become almost free?
+  measure: What households pay for electricity, world average
+  milestones:
+    the-first-watt: A fusion plant feeds a public grid for months
+    grid-parity: Fusion power costs less than $100/MWh
+  challenges:
+    d-t-fusion: Easiest to ignite, hard on materials
+    aneutronic-fusion: No neutrons, but ten times hotter
+    deep-geothermal: Drilling 10–20 km down for heat
+
+health:
+  nav: Health
+  question: Can we stay healthy for longer?
+  measure: Years a newborn can expect in good health, median country
+  milestones:
+    taming-cancer: 80% of solid-tumor patients survive 10 years
+    precise-screening: Most major chronic diseases caught before symptoms
+    unbroken-mind: Dementia after 80 falls below 5%
+    the-long-middle-age: Treatments take 10 years off biological age
+  challenges:
+    causal-model-of-aging: Knowing how aging causes disease
+    predictive-biomarkers: Spotting disease years early, with few false alarms
+    safe-in-vivo-rejuvenation: Resetting cells without causing cancer
+    programmable-immunity: Steering the immune system for decades
+    brain-preservation: Keeping a mind intact past 100
+
+climate:
+  nav: Climate
+  question: Can we clean up our mess?
+  measure: CO₂ in the air
+  milestones:
+    the-bend: Greenhouse gas emissions peak for good
+    the-balance: Net emissions reach zero
+    the-ceiling: Warming stops below 2 °C
+  challenges:
+    net-zero-transition: Energy, industry, farming and transport without net emissions
+    permanent-removal: Removing billions of tonnes of CO₂ a year, permanently
+    sunlight-management: Reflecting sunlight, safely and by agreement
+
+exobrain:
+  nav: Mind
+  question: How closely can we link our minds to AI?
+  measure: Silent writing speed on a device you can buy
+  no_value: No product independently tested yet
+  milestones:
+    the-ambient-default: 1 in 20 adults use an AI wearable daily
+    the-silent-prompt: New users write silently, without keys, at phone speed
+    the-speed-of-thought: Writing at talking speed, without keys or a microphone
+    total-recall: A million people record and search their days
+    the-write-path: A brain implant lets a blind person read or recognize faces
+  challenges:
+    the-cognitive-bottleneck: Whether faster tools mean more gets done
+    always-on-intelligence: Capable AI on the body all day
+    great-io-ux: Discreet, instant input and output
+    social-license: Who may record others, and use what they record
+    deskilling-and-agency: Whether leaning on AI weakens the mind
+
+knowledge-beyond:
+  nav: Knowledge
+  question: What are we learning that could change everything else?
+
+society-cohesion:
+  nav: Society
+  question: Can society keep up with its technology?

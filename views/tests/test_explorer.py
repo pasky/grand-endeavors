@@ -330,27 +330,27 @@ def main():
              == ("red", "green"))
 
         page = explore.dashboard(D("2026-09-28"))
-        case("dashboard escapes claims", "<script>alert(1)" not in page and "&lt;script&gt;alert(1)" in page)
-        case("dashboard escapes source titles/urls", "Data &quot;B&quot; &amp; more" in page
-             and 'href="https://example.org/b?x=1&amp;y=2"' in page)
-        case("dashboard drops non-http links", "javascript:" not in page)
+        pgs = explore.pages(D("2026-09-28"))
+        log = pgs.get("events-climate.html", "")
+        case("pages escape claims", "<script>alert(1)" not in page + log and "&lt;script&gt;alert(1)" in log
+             and "Updated data &lt;script&gt;alert" in page)
+        case("event log escapes source titles/urls", "Data &quot;B&quot; &amp; more" in log
+             and 'href="https://example.org/b?x=1&amp;y=2"' in log)
+        case("dashboard drops non-http links", "javascript:" not in page + log)
         case("dashboard links rel=noopener", 'rel="noopener noreferrer"' in page)
         case("dashboard self-contained (no script/link/src)",
              not any(s in page for s in ("<script", "<link", " src=", "@import")))
-        case("dashboard gap markers", all(s in page for s in ("update overdue since 7 Aug 2026", "no data yet", "not yet assessed",
-                                                             "no events in the ledger yet")))
-        case("dashboard is self-explanatory: tagline, manifesto, intros, definitions, legend",
-             all(s in page for s in ("Tracking humanity&#x27;s progress.", "<p>Science has a communication problem.</p>",
-                                     "<p>Fixing the past.</p>", "<b>The Bend:</b> Global emissions peak &amp; decline.",
-                                     "<h3>KPI</h3>", "<b>The KPI, as defined:</b> Atmospheric CO₂", "How to read this page", "<h3>Milestone Countdown</h3>",
-                                     "<h3>Major Open Challenges</h3>", '<div class="crumb">Supplemental</div>')))
-        case("dashboard: milestone line shows its status, detail shows rationale + evidence",
-             re.search(r'<li class="topic" id="t-climate-milestone-the-bend"><details><summary>'
-                       r'<span class="dot s-green"[^>]*></span><b>The Bend:</b>'
-                       r'[^<]*<span class="st">Peak in sight', page) is not None
-             and "cited as evidence" in page and "Emissions fell &quot;&gt;&lt;b onclick" in page)
-        pgs = explore.pages(D("2026-09-28"))
-        log = pgs.get("events-climate.html", "")
+        case("dashboard gap markers", all(s in page for s in ("update overdue since 7 Aug 2026", "Not yet assessed", "Data gaps: 2")))
+        case("dashboard is self-explanatory: manifesto, intros, definitions, how to read it",
+             all(s in page for s in ("Tracking humanity&#x27;s progress." if not explore.copy("home", "lead") else "Are we on track?",
+                                     "<p>Science has a communication problem.</p>", "<p>Fixing the past.</p>",
+                                     "<p>Global emissions peak &amp; decline.</p>", "<p>Atmospheric CO₂ concentration (ppm)",
+                                     "How to read it", "<h2>Milestones</h2>", "<h2>Open challenges</h2>")))
+        bend = re.search(r'<li class="e-green"><details><summary>(.*?)</summary><div class="op" id="t-climate-milestone-the-bend">(.*?)</li>\n?', page, re.S)
+        case("milestone: its row has the name and gloss; opened (the anchor is inside, so a link opens it): the "
+             "definition, status and rationale", bend is not None
+             and "<b>The Bend</b><span>Greenhouse gas emissions peak for good</span>" in bend[1] and "Emissions fell" not in bend[1]
+             and "Peak in sight</span></p><p>Emissions fell &quot;&gt;&lt;b onclick" in bend[2])
         ids = re.findall(r' id="([^"]+)"', log)
         case("event log: every effective event once with its anchor; later topics link to it",
              sorted(i for i in ids if i.startswith("ev-")) == sorted(
@@ -363,14 +363,8 @@ def main():
         hrefs = re.findall(r'href="events-climate\.html#([^"]+)"', page + log) + re.findall(r'href="#([^"]+)"', log)
         case("every event-log link (front page and log) lands on an anchor in the log",
              hrefs and all(f' id="{h}"' in log for h in hrefs))
-        with mock.patch.object(explore, "TOPIC_EVENTS", 0):
-            capped = explore.dashboard(D("2026-09-28"))
-        more = re.findall(r'<li class="ev more-ev"><a href="events-climate\.html#([^"]+)">\+(\d+) older', capped)
-        case("front page caps each topic's other events, linking the rest in the event log",
-             more and all(f' id="{h}"' in log for h, _ in more) and capped.count("Updated data &lt;script&gt;") < page.count("Updated data &lt;script&gt;")
-             and "cited as evidence" in capped)
-        case("dashboard badges: legacy shown, the normal checked state (verified) not",
-             '<span class="badge b-legacy">legacy</span></div><div>An agency' in page and 'badge b-verified' not in page)
+        case("event log badges: legacy shown, the normal checked state (verified) not",
+             '<span class="badge b-legacy">legacy</span></div><div>An agency' in log and 'badge b-verified' not in page + log)
         case("dashboard escapes attributes", "<b onclick" not in page and '" onmouseover="' not in page
              and "&quot;&gt;&lt;b onclick" in page)
         case("dashboard sparkline", "<svg" in page and "<polyline" in page)
@@ -390,42 +384,43 @@ def main():
              "<title>3 daily values, 2026-01-10 to 2026-04-02" in page
              and re.search(r'class="ax">Jan 26</text><text [^>]*class="ax" text-anchor="end">Apr 26</text>', page)
              is not None)
-        case("dashboard lifecycle link", 'href="events-climate.html#ev-climate-2026-03-01-first-peak-claim"' in page)
+        case("event log lifecycle link", 'href="events-climate.html#ev-climate-2026-03-01-first-peak-claim"' in log)
         case("dashboard as-of excludes late event", "late announcement" not in page)
-        case("dashboard hides superseded event, shows the correction",
-             page.count("cover 90%") == page.count('<s class="mute">2026-05-01: A tracker found net-zero pledges cover 90%') and "cover 88%" in page and "Not shown: 1 earlier event since corrected or replaced." in page
+        case("superseded event hidden, its correction shown",
+             "cover 90%" not in page and "cover 88%" in page and "Not shown: 1 earlier event since corrected or replaced." in page
              and re.search(r"4 events \(1 from the 2025 pilot report, not yet checked\) and \d+ data points", page))
-        case("dashboard: supersedes line + relates link redirected to the successor",
+        case("event log: supersedes line + relates link redirected to the successor",
              'corrects (or adds sources to) an earlier record: <s class="mute">2026-05-01: A tracker found net-zero '
-             'pledges cover 90%' in page
+             'pledges cover 90%' in log
              and 'href="events-climate.html#ev-climate-2026-05-01-pledge-coverage-corrected" title="2026-05-01-pledge-coverage-corrected">'
                  '2026-05-01: A tracker found net-zero pledges cover 88% of global emissions (corrected).</a> '
-                 '<span class="mute">(corrected version)</span>' in page
-             and "\u21b3 follows up on <a" in page and "\u21b3 updates <a" in page)
-        case("dashboard shows required + gap tiles, folds the rest",
-             page.index("co2-never") < page.index("more metric(s) we track") < page.index("co2-nolag"))
+                 '<span class="mute">(corrected version)</span>' in log
+             and "\u21b3 follows up on <a" in log and "\u21b3 updates <a" in log)
+        kfold = page[page.index('id="t-climate-kpi"'):page.index("<h2>Milestones</h2>")]
+        case("the KPI shows one number; every metric of the section, also one never observed, is in its fold",
+             all(f'title="{m}:' in kfold and page.count(f'title="{m}:') == 1 for m in ("co2-monthly", "co2-never", "co2-nolag"))
+             and "no data yet" in kfold)
         db = sqlite3.connect(":memory:")
         explore.build_db(db, D("2026-10-10"))
         db.row_factory = sqlite3.Row
         fsec, _ = ledger.fw_section("climate")
-        sec = explore.section_html(db, db.execute("SELECT * FROM sections WHERE section='climate'").fetchone(), fsec, 1)
-        case("events under their topics, beyond + latest folded",
-             "Beyond the framework: 1 event</summary>" in sec and "Latest news: the 1 most recently published of 5 events" in sec
-             and re.search(r"Previously <span class=\"dot s-green\"[^>]*></span>green \(assessed 2026-07-02\)", sec) and "under no current topic" not in sec)
-        other = dict(fsec, milestones=[m for m in fsec["milestones"] if m["slug"] != "the-balance"])
-        sec = explore.section_html(db, db.execute("SELECT * FROM sections WHERE section='climate'").fetchone(), other, 1)
-        case("events of a topic the framework no longer lists are not dropped",
-             "Events under no current topic: 2" in sec and "cover 88%" in sec)
+        sec = explore.section_html(db, db.execute("SELECT * FROM sections WHERE section='climate'").fetchone(), fsec)
+        case("a changed status names the previous one", re.search(
+            r"Previously <span class=\"dot s-green\"[^>]*></span>green \(assessed 2026-07-02\)", sec) is not None)
         case("cited evidence shown under the target even when tagged with another topic",
-             re.search(r"<b>The Balance:</b>.*?<details class=\"kev\"><summary>Evidence and news: 1 cited by the "
-                       r"assessment.*?Cited evidence \(1\).*?An agency projected", page, re.S) is not None)
-        ev_sec = explore.evidence_and_events(
+             re.search(r'id="t-climate-milestone-the-balance">.*?<summary>Evidence: 1 event</summary>.*?An agency projected.*?'
+                       r'Other events on this topic', page, re.S) is not None)
+        ev_sec = explore.evidence_fold(
             db, "climate", "milestone:the-balance",
-            {"assessment_id": "x", "evidence": '["2026-05-01-pledge-coverage", "nope"]'}, {},
-            {"2026-05-01-pledge-coverage": "2026-05-01-pledge-coverage-corrected"}, set())
-        case("superseded / unknown evidence is flagged, not dropped",
-             "since corrected</span>" in ev_sec and "\u21b3 since corrected: <a href=\"events-climate.html#ev-climate-2026-05-01-pledge-coverage-corrected\"" in ev_sec and "cover 90%" in ev_sec
-             and "nope: not in the ledger as of this date" in ev_sec and "Other events (2)" in ev_sec)
+            {"assessment_id": "x", "evidence": '["2026-05-01-pledge-coverage", "nope"]'},
+            {"2026-05-01-pledge-coverage": "2026-05-01-pledge-coverage-corrected"})
+        gone = explore.evidence_fold(db, "climate", "kpi", {"assessment_id": "x", "evidence": '["2026-05-01-pledge-coverage"]'},
+                                     {"2026-05-01-pledge-coverage": "t", "t": None})
+        case("superseded / withdrawn / unknown evidence is flagged, not dropped, and links to an entry that exists",
+             '<a href="events-climate.html#ev-climate-2026-05-01-pledge-coverage-corrected">A tracker found net-zero pledges '
+             'cover 90% of global emissions</a><span class="badge">since corrected</span>' in ev_sec
+             and "nope: not in the ledger as of this date" in ev_sec and "Evidence: 2 events" in ev_sec
+             and "global emissions<span class=\"badge\">since withdrawn</span>" in gone)
         row = lambda st, eta: {"assessment_id": "x", "status": st, "basis": json.dumps({"eta": eta})}
         tl_items = [{"slug": s, "name": n} for s, n in (("a", "Alpha"), ("b", "Beta"), ("c", "Gamma"), ("d", "Delta"),
                                                         ("e", "Epsilon"))]
@@ -433,59 +428,56 @@ def main():
                    "milestone:b": row("yellow", {"p10": 2028, "p50": 2031, "p90": 2035}),
                    "milestone:c": row("red", {"p_achieved": 0.3, "p10": 2080, "p50": None, "p90": None}),
                    "milestone:e": row("red", {"p_achieved": 0.2, "p10": 2090, "p50": 2150, "p90": 2300})}  # legacy: years past 2100
-        names_in = lambda h: re.findall(r'class="en"[^>]*>([^<]+)</a>', h)
-        seq_h = explore.eta_chart("climate", tl_items, tl_rows, True, D("2026-10-10"))
-        par_h = explore.eta_chart("climate", tl_items, tl_rows, False, D("2026-10-10"))
-        case("timeline: a sequence keeps its order, with arrows forward, back (a step expected before its "
-             "predecessor) and to a median after 2100 (hollow)",
-             names_in(seq_h) == ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"] and seq_h.count('class="dep bk"') == 1
-             and seq_h.count('class="dep fw"') == 1 and seq_h.count('class="ed ho"') == 2 and "no ETA yet" in seq_h)
-        case("timeline: parallel milestones sorted soonest first (no ETA last), no arrows",
-             names_in(par_h) == ["Beta", "Alpha", "Gamma", "Epsilon", "Delta"] and 'class="dep' not in par_h)
+        order = [it["slug"] for it in explore.eta_order(tl_items, tl_rows)]
+        case("independent milestones soonest first: by median, one after 2100 by its chance, no forecast last",
+             order == ["b", "a", "c", "e", "d"])
+        texts = {k: explore.eta_text(v) for k, v in tl_rows.items()}
+        case("a milestone's row gives its year, else its chance by 2100, else says there is no forecast",
+             texts == {"milestone:a": ("~2040", ""), "milestone:b": ("~2031", ""), "milestone:c": ("30%", "chance by 2100"),
+                       "milestone:e": ("20%", "chance by 2100")} and explore.eta_text(None) == ("\u2014", "no forecast"))
+        tr = lambda k: explore.eta_track(tl_rows.get(k), "N", 2026.8)
+        case("a milestone's track: median dot (hollow after 2100) and 80% bar; none without a forecast",
+             'class="ed"' in tr("milestone:b") and 'class="eb"' in tr("milestone:b") and 'class="ed ho"' in tr("milestone:c")
+             and "median 2031, 80% range 2028\u20132035" in tr("milestone:b") and 'class="ed' not in tr("milestone:d"))
         x = lambda y: explore.eta_x(y, 2026.8)
         case("timeline axis: compressed (a near year wider than a far one), clamped at now, after 2100 apart",
              x(2028) - x(2027) > x(2080) - x(2075) > 0 and x(2020) == 0 and x(2100) < x(None) < 100
              and explore._year_x(2100, 2026.8) == x(2100) and explore._year_x(2101, 2026.8) == x(None)
              and explore.eta_x(2100, 2102.5) == 0)
-        case("no timeline without any ETA", explore.eta_chart("climate", tl_items, {}, True, D("2026-10-10")) == "")
         s_row = db.execute("SELECT * FROM sections WHERE section='climate'").fetchone()
+        case("milestones without any forecast: no axis, the row gives the status",
+             'class="axis"' not in explore.section_html(db, s_row, fsec)
+             and re.search(r"</span></span><span class=\"vd v-red\">.{0,120}Distant</span><i", explore.section_html(db, s_row, fsec)) is not None)
         about = dict(fsec, kpi_about={"summary": "How it is built", "sections": [
             {"title": "Part one", "text": "- a\n  wraps", "chart": "no-such-chart", "metrics": ["co2-nolag"]}]})
-        ab = explore.section_html(db, s_row, about, 1)
-        fold = ab[ab.index("How it is built"):ab.index("Evidence and news")]
-        case("kpi_about sections: one fold with titled parts, their tiles placed there (not under more metrics, "
-             "not in the headline), an unknown chart skipped; the headline keeps the required tile",
-             "<h4 class=\"ab\">Part one</h4>" in fold and "<li>a wraps</li>" in fold
-             and ab.count('title="co2-nolag:') == fold.count('title="co2-nolag:') == 1
-             and 'title="co2-never:' in ab[:ab.index("How it is built")])
-        case("milestones: a sequence is a numbered rail, the default independent cards",
-             '<ol class="topics seq">' in explore.section_html(db, s_row, dict(fsec, milestones_order="sequence"), 1)
-             and '<ul class="topics par">' in explore.section_html(db, s_row, fsec, 1))
+        ab = explore.section_html(db, s_row, about)
+        fold = ab[ab.index("What exactly we measure"):ab.index("How this was judged")]
+        case("kpi_about sections: titled parts fold, their tiles placed there only, an unknown chart skipped",
+             "<summary>Part one</summary>" in fold and "<li>a wraps</li>" in fold
+             and ab.count('title="co2-nolag:') == fold.count('title="co2-nolag:') == 1)
+        order = lambda html: re.findall(r'id="t-climate-milestone-([^"]+)"', html)
+        case("milestones: a sequence keeps the framework's order",
+             order(explore.section_html(db, s_row, dict(fsec, milestones_order="sequence"))) == ["the-bend", "the-balance"])
         db.execute("INSERT INTO assessments (section, id, target, status, label, made_at, rationale, evidence, basis, line) "
                    "VALUES ('climate', 'c1', 'challenge:permanent-removal', 'yellow', 'Inching: pilots only', '2026-10-01', "
                    "'Small plants.', '[]', '{\"prospects\": \"A large plant starts in 2027.\"}', 20)")
-        ch_sec = explore.section_html(db, s_row, fsec, 1)
-        ch_li = ch_sec[ch_sec.index('id="t-climate-challenge-permanent-removal"'):]
-        case("challenge: its momentum marker, label and date on the line; the key under the heading; "
-             "rationale and prospects in the detail",
-             re.match(r'id="t-climate-challenge-permanent-removal"><details><summary><b>Permanent Removal:</b>', ch_li)
-             is not None
-             and re.search(r'<span class="st"><span class="mo m-yellow"[^>]*>🐢 Inching</span> pilots only '
-                           r'<span class="mute">· assessed 2026-10-01', ch_li) is not None
-             and "Momentum over the last 12 months: " in ch_sec and "Small plants." in ch_li
-             and "A large plant starts in 2027." in ch_li)
+        ch_li = explore.section_html(db, s_row, fsec)
+        ch_li = ch_li[ch_li.index("<b>Permanent Removal</b>"):]
+        case("challenge: its momentum on the row; rationale and prospects in the detail",
+             re.match(r'<b>Permanent Removal</b><span>[^<]+</span></span><span class="mo m-yellow"[^>]*>🐢 Inching</span>'
+                      r'<i class="chev"></i></summary>', ch_li) is not None
+             and "<p>Small plants.</p>" in ch_li and "A large plant starts in 2027." in ch_li)
         db.execute("DELETE FROM assessments WHERE target LIKE 'challenge:%'")
         am = {"assessment_id": "x", "status": "yellow", "label": "Progressing: x, ETA ~2034", "made_at": "2026-10-06",
-              "prev_status": None, "prev_made_at": None, "legacy_evidence": 0, "rationale": "r", "by": "t",
+              "prev_status": None, "prev_made_at": None, "legacy_evidence": 0, "kind": "milestone", "by": "t",
               "evidence": "[]", "basis": json.dumps({"rule": "§4", "path": "p", "eta": {
                   "p10": 2031, "p50": 2034, "p90": None, "method": "trend", "calc": "log(31)/log(1.45)", "cruxes": "c"}})}
         ah = explore.assessment_html(am)
-        case("rubric v2 ETA: median + 80% range and its cruxes with the outlook (before Path); its "
-             "method/calculation folded with how it was assessed",
-             "<dt>ETA</dt><dd>~2034 (80% range 2031–never/after 2100)</dd><dt>ETA cruxes</dt><dd>c</dd>"
-             "<dt>Path</dt><dd>p</dd>" in ah
-             and ah.index('<details class="tech">') < ah.index("<dt>ETA method</dt><dd>trend</dd>")
-             < ah.index("<dt>ETA calculation</dt><dd>log(31)/log(1.45)</dd>"))
+        case("rubric v2 ETA: median + 80% range, its cruxes and the path first, then method and calculation",
+             "<dt>ETA</dt><dd>~2034 (80% range 2031–never/after 2100)</dd>" in ah
+             and ah.index("<dt>ETA cruxes</dt><dd>c</dd>") < ah.index("<dt>Path</dt><dd>p</dd>")
+             < ah.index("<dt>Rubric rule</dt>") and "<dt>ETA method</dt><dd>trend</dd>" in ah
+             and "<dt>ETA calculation</dt><dd>log(31)/log(1.45)</dd>" in ah)
         am4 = dict(am, basis=json.dumps({"eta": {"p_achieved": 0.2, "p10": 2078, "p50": None, "p90": None,
                                                   "method": "m", "calc": "c", "cruxes": "x"}}))
         case("rubric v4 ETA without a median: the chance, not a fake year",
@@ -510,20 +502,17 @@ def main():
              and explore.basis_html([float("nan"), float("inf")]) == "nan, inf")
 
         # --- layout: sidebar navigation, one pane per endeavor, news stream ---------------
-        nav = page[page.index('<nav class="side">'):page.index("</nav>")]
-        case("layout: pane per section + the intro pane, switched by pure CSS (:target)",
-             '<div class="pane" id="intro">' in page and '<section class="pane" id="climate">' in page
-             and '<section class="pane" id="knowledge-beyond">' in page and ".pane:target" in page
-             and 'body:has(#climate:target,#climate :target) .nv[href="#climate"]' in page)
-        case("layout: nav item = KPI dot + headline value, then a dot per milestone",
-             re.search(r'<a class="nv" href="#climate">.*?<span class="nk"><span class="dot s-none"[^>]*></span>'
-                       r'<span class="hv"[^>]*><b>429.25</b> ppm</span><svg.*?<span class="nd" title="milestones">'
-                       r'<span class="dot s-green" title="The Bend: Peak in sight"></span>'
-                       r'<span class="dot s-red" title="The Balance: Distant"></span></span></a>', nav) is not None
-             and 'href="#knowledge-beyond"' in nav and "#intro" in nav
-             and '<span class="rc r-cold" title="latest news published 2026-08-15 (6 weeks ago)">6w ago</span>' in nav
-             and nav.index('href="#climate"') < nav.index('<div class="ng">Supplemental</div>')
-             < nav.index('href="#knowledge-beyond"'))
+        top = page[page.index('<header class="top">'):page.index("</header>")]
+        case("layout: home, a view per section, News and About, switched by pure CSS (:target)",
+             all(f' class="pane{x}" id="{i}"' in page for x, i in (("", "intro"), ("", "climate"), ("", "knowledge-beyond"),
+                                                                   (" stream", "news"), ("", "about")))
+             and ".pane:target" in page and 'body:has(#climate:target,#climate :target) .top a[href="#climate"]' in page)
+        case("layout: the top bar has the endeavors, News and About; supplemental sections are on the home page only",
+             re.findall(r'href="#([^"]+)"', top) == ["intro", "climate", "news", "about"] and 'class="also"' in page
+             and '<a href="#knowledge-beyond">' in page)
+        row = re.search(r'<a class="row" href="#climate">.*?</a>', page, re.S)[0]
+        case("scoreboard row: what is measured, its series, the value, the verdict",
+             "CO₂ in the air" in row and "<svg" in row and "<b>429.25</b> <small>ppm</small>" in row and "Not yet assessed" in row)
         # a supplemental section (no KPI, milestones or challenges): its indicators and major events instead
         kb = {"metrics/knowledge-beyond.csv": "metric,unit,cadence,release_lag_days,required_from,retired_after,"
               "definition\nqubits,qubits,annual,,,,Largest logical qubit count\nempty,x,annual,,,,Never observed\n"
@@ -550,22 +539,12 @@ def main():
             explore.METRIC_INPUTS.update(saved_inputs)
         for rel in kb:
             os.remove(os.path.join(root, rel))
-        kpane = sp[sp.index('<section class="pane" id="knowledge-beyond">'):]
+        kpane = sp[sp.index('id="knowledge-beyond">'):]
         kpane = kpane[:kpane.index("</section>")]
-        knav = re.search(r'<a class="nv" href="#knowledge-beyond">.*?</a>', sp)[0]
-        kcard = re.search(r'<a class="card" href="#knowledge-beyond">.*?</a>', sp)[0]
-        case("supplemental: pane shows indicator tiles and the major events, newest first",
-             "<h3>Indicators we track</h3>" in kpane
-             and kpane[:kpane.index("Fine print")].count('<div class="tile ') + kpane[:kpane.index("Fine print")].count('<div class="tile"') == 2
-             and "Notable developments" in kpane and "The 2 latest of 2 major" in kpane
-             and kpane.index("KB claim 3.") < kpane.index("KB claim 1.") < kpane.index("<summary>Beyond the framework"))
-        case("supplemental: input series (metric-labels _inputs) fold under 'Fine print' in the pane, not on the card",
-             "<summary>Fine print: 1 input series behind the indicators above</summary>" in kpane
-             and kpane.index("Fine print") < kpane.index("777") < kpane.index("Notable developments") and "777" not in kcard)
-        case("supplemental: nav = title + news freshness only, card = indicators + major events",
-             'class="nk"' not in knav and 'class="dot' not in knav and 'class="rc ' in knav
-             and "Indicators we track:" in kcard and "<b>48</b> qubits" in kcard and "Never observed" not in kcard
-             and kcard.index("KB claim 3.") < kcard.index("KB claim 1.") and "KB claim 2." not in kcard)
+        case("supplemental: indicator tiles (input series folded), then the major events, newest first",
+             kpane.index("<h2>Numbers we follow</h2>") < kpane.index("<b" if "<b" in kpane[:200] else "48")
+             and kpane.index("The 1 series behind") < kpane.index("777")
+             < kpane.index("KB claim 3") < kpane.index("KB claim 1") and "KB claim 2" not in kpane and "KPI" not in kpane)
         gdir = os.path.join(root, "grouped")
         write(gdir, "framework.yaml", FRAMEWORK.replace("endeavors:\n", "endeavors:\n"
               "  - title: Robots and Automation\n    intro: Automating labor.\n    sections:\n"
@@ -573,26 +552,20 @@ def main():
               "      - {id: robots-hardware, title: Hardware, kpi: Fleet size}\n", 1))
         gp = explore.dashboard(D("2026-09-28"), fw=ledger.framework(gdir))
         gpane = gp[gp.index('<div class="pane" id="robots-and-automation">'):gp.index('<section class="pane" id="climate">')]
-        case("layout: a multi-section endeavor is ONE pane, nav item, card (its sections as tracks)",
+        grow = re.search(r'<a class="row" href="#robots-and-automation">.*?</a>', gp, re.S)[0]
+        case("layout: a multi-section endeavor is ONE view, top bar item and scoreboard row (a line per section)",
              "<p>Automating labor.</p>" in gpane and gpane.count('<section class="track" id="robots-') == 2
-             and '<div class="nvg"><a class="nv" href="#robots-and-automation">' in gp
-             and '<a class="nv sub" href="#robots-software">' in gp and '<a class="card wide" href="#robots-and-automation">' in gp
-             and 'body:has(#robots-software:target,#robots-software :target) .nv[href="#robots-software"]' in gp
-             and 'class="si chg x-robots' not in gp and gp.count('<a class="card') == 3
-             and "body:has(.pane:not(#intro):target,.pane:not(#intro) :target) .here{display:inline}" in gp)
+             and grow.count('class="rl"') == 2 and 'href="#robots-software"' not in gp)
         nocl = explore.dashboard(D("2026-09-28"), fw=ledger.framework(gdir) | {"endeavors": [
             e for e in ledger.framework(gdir)["endeavors"] if e.get("id") != "climate"]})
         case("gaps: by section title + metric name (definition fallback); unlinked without a pane",
              "<li>climate: <span title=\"co2-never\">A required metric that was never observed at all"
-             "</span> (a KPI metric)" in nocl and 'href="#climate"' not in nocl
+             "</span> (a KPI metric), never observed" in nocl and 'href="#climate"' not in nocl
              and '<li><a href="#climate">Climate and Environment</a>: ' in page)
-        case("layout: overview card per section, linking to its pane",
-             page.count('<a class="card" href="#') == 2  # the fixture framework's 2 sections
-             and '<a class="card" href="#climate">' in page)
-        stream = page[page.index('<aside class="stream">'):page.index("</aside>")]
-        hrefs = re.findall(r'href="([^"]+)"', stream)
+        stream = page[page.index('<div class="pane stream" id="news">'):page.index('id="about"')]
+        hrefs = re.findall(r'<li class="si[^>]*><a href="([^"]+)"', stream)
         log = "events-climate.html#"
-        case("stream: events newest-known first; first assessments (no previous status) left out",
+        case("news: events newest-known first; first assessments (no previous status) left out",
              hrefs == [log + "ev-climate-2026-05-01-pledge-coverage-corrected",
                        log + "ev-climate-2026-07-01-peak-update", log + "ev-climate-2026-06-01-pledge-followup",
                        log + "ev-climate-2026-03-01-first-peak-claim"])
@@ -614,14 +587,14 @@ def main():
              ch == [("2026-03-03", None, "red"), ("2026-09-02", "red", "yellow")]
              and [c["day"] for c in explore.status_changes(db, "2026-09-02")
                   if c["target"] == "milestone:the-balance"] == ["2026-09-02"])
-        only_kb = explore.stream_html(db, D("2026-10-10"), {"knowledge-beyond": ("knowledge-beyond", "K")}, set())
-        case("stream: only sections with a pane (a frozen framework may lack some)",
-             "no events yet" in only_kb and "climate" not in only_kb)
+        only_kb = explore.news_items(db, {"knowledge-beyond": ("knowledge-beyond", "K")})
+        case("news: only sections with a view (a frozen framework may lack some)", only_kb == ([], "")
+             and "No events yet" in explore.stream_html([], "", {}, set()))
         db.execute("DELETE FROM events")
-        no_ev = explore.stream_html(db, D("2026-10-10"), {"climate": ("climate", "C")}, set())
-        case("stream: status changes (real ones: the 2 of the 4 with a previous status) shown without any events, all-history footer",
-             no_ev.count("· status change</span>") == 2 and "All 0 events and all status changes" in no_ev
-             and 'href="#climate"' in no_ev)
+        w = {"climate": ("climate", "C")}
+        no_ev = explore.stream_html(*explore.news_items(db, w), w, set())
+        case("news: status changes (real ones: the 2 of the 4 with a previous status) shown without any events",
+             no_ev.count('class="si chg"') == 2 and 'href="#climate"' in no_ev and "is now \u201c" in no_ev)
         case("values in readable units: minutes (or hours) from 2 hours on as hours, shorter hours as minutes",
              explore.human_value("1044.78", "min") == ("17.4", "hours")
              and explore.human_value("185.91", "min") == ("3.1", "hours")
@@ -637,14 +610,17 @@ def main():
                  and explore.human_value("4", "tier", "lad") == ("4", "tier") and explore.ladder_html("4", "lad") == "")
         finally:
             del explore.METRIC_LEVELS["lad"]
-        bend = re.search(r'<li class="topic" id="t-climate-milestone-the-bend">.*?</li>', page, re.S)[0]
-        case("an expanded status does not repeat its status line", bend.count("Peak in sight") == 1)
-        ah = explore.assessment_html({"assessment_id": "a", "status": "yellow", "prev_status": None, "legacy_evidence": 0,
-                                      "rationale": "R.", "by": "b", "evidence": "[]",
-                                      "basis": json.dumps({"eta": "5-10 years", "window": {"n_points": 9}})})
-        case("assessment basis: the outlook shown, how it was assessed folded",
-             ah.index("5-10 years") < ah.index('<details class="tech">') < ah.index("<dt>N points</dt><dd>9</dd>"))
-        bars = explore.activity_bars([0, 2, 1], D("2026-09-28"))
+        case("shown values: thousands separated, a price with its currency in front",
+             explore.show_value("1673", "$/kg") == ("$1,673", "/kg") and explore.show_value("2198.4", "PFlop/s") == ("2,198.4", "PFlop/s")
+             and explore.show_value("429.18", "ppm") == ("429.18", "ppm"))
+        hl = explore.headline
+        case("headline: no date or parentheses, cut at a clause (else a word), a short claim kept whole",
+             hl("On 15 December 2026 the FDA approved (after review) a blood test.") == "The FDA approved a blood test"
+             and hl("Acme announced on 3 May 2026, after years of work, a drug.") == "Acme announced, after years of work, a drug"
+             and hl("A study of many people found a large effect, which others doubt strongly", 50) == "A study of many people found a large effect\u2026"
+             and hl("word " * 40, 22) == "Word word word word\u2026")
+        case("verdict: the label's word and its reason", explore.verdict("Stalled: flat since 2021") == ("Stalled", "Flat since 2021")
+             and explore.verdict("Distant") == ("Distant", "") and explore.verdict("On track: ~5 h: rising") == ("On track", "~5 h: rising"))
         long = [(D("2020-01-01") + dt.timedelta(days=i), float(i)) for i in range(200)]
         sl = explore.sparkline(long, "daily", fmt=lambda v: f"{v:g} ppm")
         tiny = explore.sparkline(long[:3], "daily", axis="left", fmt=lambda v: f"{v:g} ppm")
@@ -680,9 +656,6 @@ def main():
              explore.kpi_charts.task_horizon_timeline(cdb, D("2026-12-20")) == ""
              and explore.kpi_charts.rli_conversion(cdb, D("2026-12-20")) == ""
              and "today's frontier, " not in explore.kpi_charts.eci_calibration(cdb, D("2026-12-20")))
-        case("activity bars: one per week, empty weeks marked",
-             bars.count("<rect") == 3 and bars.count('class="z"') == 1 and "2026-09-28: 0, 2, 1" in bars)
-
         # the cap at a positive limit: newest first, exact omitted count; cited evidence exempt
         db = sqlite3.connect(":memory:")
         explore.build_db(db, D("2026-09-28"))
@@ -690,19 +663,17 @@ def main():
         topic, tevs = next((t, e) for t in ("kpi", "milestone:the-bend", "milestone:the-balance")
                            if len(e := explore.topic_events(db, "climate", t)) >= 2)
         with mock.patch.object(explore, "TOPIC_EVENTS", 1):
-            one = explore.evidence_and_events(db, "climate", topic, None, {}, {}, set())
-            allcited = explore.evidence_and_events(
-                db, "climate", topic, {"assessment_id": "x", "evidence": json.dumps([e["id"] for e in tevs])},
-                {}, {}, set())
-        claim = lambda e: explore.esc(e["claim"])
+            one = explore.evidence_fold(db, "climate", topic, None, {})
+            allcited = explore.evidence_fold(
+                db, "climate", topic, {"assessment_id": "x", "evidence": json.dumps([e["id"] for e in tevs])}, {})
+        claim = lambda e: explore.esc(explore.headline(e["claim"]))
         case("cap 1: the newest event shown, the rest counted and linked",
              claim(tevs[0]) in one and claim(tevs[1]) not in one
-             and f'#{explore.topic_anchor(topic)}">+{explore.events_n(len(tevs) - 1, "older ")}' in one)
+             and f'#{explore.topic_anchor(topic)}">{explore.events_n(len(tevs) - 1, "more ")}' in one)
         case("cap does not apply to cited evidence",
-             all(claim(e) in allcited for e in tevs) and "older event" not in allcited)
-        oldfirst = explore.evidence_and_events(
-            db, "climate", topic, {"assessment_id": "x", "evidence": json.dumps([e["id"] for e in tevs][::-1])},
-            {}, {}, set())
+             all(claim(e) in allcited for e in tevs) and "more event" not in allcited)
+        oldfirst = explore.evidence_fold(
+            db, "climate", topic, {"assessment_id": "x", "evidence": json.dumps([e["id"] for e in tevs][::-1])}, {})
         case("cited evidence newest first, whatever the citation order",
              oldfirst.index(claim(tevs[0])) < oldfirst.index(claim(tevs[-1])))
         db.close()
@@ -800,9 +771,8 @@ def main():
                    ("robots-hardware", f"{pub}-e{i}", pub, eff, d))
     db.execute("INSERT INTO build_info VALUES ('as_of', '2026-10-18')")
     html = explore.cases_html(db, "robots-hardware")
-    case("cases: the table is dated", "deployment(s) at work as of 18 Oct 2026" in html)
     case("cases: at work first in order, then ended/disputed greyed; platform form, other customers, escaped",
-         "The 2 deployment(s) at work" in html and "(and 1 since reported ended or disputed)" in html
+         "The deployments we count: 2 " in html and "(and 1 since reported ended or disputed)" in html
          and html.index("GXO") < html.index("Schaeffler") < html.index("BMW")
          and "<tr class=mute>" in html and "(bipedal humanoid)" in html and "also at 1 other customer" in html
          and "&lt;totes&gt;" in html and "Zeekr" not in html)

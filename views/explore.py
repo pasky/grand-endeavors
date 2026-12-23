@@ -15,10 +15,10 @@ COMMANDS
   explore.py dashboard [--out build/index.html] [--as-of YYYY-MM-DD]
         -> self-contained static HTML (no JS, no external CSS/CDN): the front page, i.e.
            the framework (framework.yaml: manifesto, definitions) with the ledger's
-           state: endeavor navigation | the overview or one endeavor (pure-CSS :target
-           switching) | the news stream; every item expands to its detail (cited
-           evidence + the latest TOPIC_EVENTS other events per topic); plus, next to
-           it, one event log per section (events-<section>.html: every event once)
+           state, shown level by level: home (a scoreboard) > one endeavor > an opened
+           milestone or challenge > its folds; plus News and About (pure-CSS :target
+           switching; views/EXPLORER.md "Depth levels"). Next to it, one event log per
+           section (events-<section>.html: every event once)
   explore.py site [--out build/] [--as-of YYYY-MM-DD]
         -> the published directory: index.html + event logs (live) + <period>/ (frozen
            period pages from the data repo) + ledger.sqlite + metadata.json
@@ -40,12 +40,15 @@ import argparse
 import calendar
 import datetime as dt
 import html
+import itertools
 import json
 import math
 import os
 import re
 import sqlite3
 import sys
+
+import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core"))
 import kpi  # noqa: E402
@@ -402,188 +405,12 @@ def build(out_dir: str, as_of: dt.date) -> str:
 
 
 # --- dashboard ------------------------------------------------------------------------
-CSS = """
-:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--ink:#1d2330;--mute:#6b7385;--line:#e2e5ea;--green:#1f9d55;
---yellow:#d69e2e;--red:#d64545;--gap:#b83280;--acc:#2b6cb0;--tile:#fbfcfd;--gapbg:#fff5fa;--chip:#edf2f7;
---unk:#9aa1ad;--legacy:#975a16;--notebg:#fffaf0;--noteln:#f6e05e;--side:#eef0f4;--sel:#dde7f5;--hov:#e4e8ee}
-@media (prefers-color-scheme:dark){:root{--bg:#12151b;--card:#1b1f27;--ink:#e3e7ee;--mute:#949cad;--line:#2e3440;
---green:#38b26a;--yellow:#e0ac45;--red:#e36363;--gap:#e06aaa;--acc:#6aa8ec;--tile:#20252e;--gapbg:#2a1b24;
---chip:#2c333f;--unk:#6b7280;--legacy:#e0a960;--notebg:#2a2416;--noteln:#8a7424;--side:#161a21;--sel:#22324a;
---hov:#1f2530}}
-*{box-sizing:border-box}html{scroll-padding-top:12px}
-body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink);
-display:grid;grid-template-columns:288px minmax(0,1fr) 340px;align-items:start}
-.mute{color:var(--mute)}a{color:var(--acc)}
-/* left: endeavor navigation */
-.side{position:sticky;top:0;height:100vh;overflow-y:auto;background:var(--side);border-right:1px solid var(--line);
-padding:12px 10px 16px}
-.brand{display:block;text-decoration:none;color:var(--ink);padding:4px 8px 10px;font-size:16px}
-.brand span{display:block;font-weight:400}
-.ng{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:12px 8px 3px}
-.ng.sp{margin:6px 0 0}
-.nv{display:block;text-decoration:none;color:var(--ink);padding:6px 8px;border-radius:8px;
-border:1px solid transparent;margin:1px 0}.nv:hover{background:var(--hov)}
-.nt{display:flex;align-items:center;gap:6px;font-weight:600}.nn{flex:1}
-.nk,.nd{display:flex;align-items:center;font-size:12px;margin:2px 0 0 26px;color:var(--mute)}
-.nk .hv b{color:var(--ink)}.nk .hv{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.nk .spark,.cv .spark{display:inline-block;margin:0 0 0 auto;vertical-align:middle;flex:none}
-.nd .dot{width:9px;height:9px;margin-right:3px}.ncov{opacity:.55}
-.ic{display:inline-block;min-width:1.35em;text-align:center}
-.rc{flex:none;font-size:11px;font-weight:600;border-radius:9px;padding:0 6px;white-space:nowrap}
-.r-hot{background:var(--acc);color:var(--card)}.r-warm{background:var(--sel);color:var(--acc)}
-.r-cold{color:var(--mute);font-weight:400;border:1px solid var(--line)}
-.nvg{margin:1px 0}.nv.sub{margin-left:18px;padding:4px 8px;border-left:2px solid var(--line);border-radius:0 8px 8px 0}
-.nv.sub .nt{font-weight:500;font-size:13px}.nv.sub .nk,.nv.sub .nd{margin-left:26px}
-.ax{font-size:9px;fill:var(--mute)}
-.sp rect{fill:transparent}.sp circle,.sp text{pointer-events:none}.sp circle{fill:var(--card);stroke:currentColor;stroke-width:1.5;opacity:0}.sp text{font-size:9.5px;font-weight:600;fill:var(--ink);opacity:0}
-.sp:hover circle,.sp:hover text{opacity:1}.spark:has(.sp:hover) .ax{opacity:0}
-.nleg{margin:18px 8px 0;display:grid;grid-template-columns:1fr 1fr;gap:2px 8px}.nleg .dot{width:9px;height:9px;margin-right:5px}
-.nleg p{grid-column:1/-1;margin:4px 0 0}
-/* center */
-main{min-width:0;max-width:1060px;width:100%;margin:0 auto;padding:18px 28px}
-.pane{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 22px;margin:0 0 18px}
-#intro{background:none;border:0;padding:0}
-.hero h1{margin:0 0 4px;font-size:28px}.tagline{font-size:17px;margin:2px 0 6px}.asof{margin:4px 0;color:var(--mute)}
-.banner{background:var(--notebg);border:1px solid var(--noteln);border-radius:8px;padding:8px 12px;margin:0 0 14px}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
-.card.wide{grid-column:1/-1}@media (min-width:900px){.card.wide{grid-column:span 2}}.trks{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 24px}
-.trk{display:flex;flex-direction:column;gap:4px}.tt{font-weight:700;font-size:14px;margin-top:4px}
-.ct{display:flex;align-items:center;gap:6px}.actw{display:inline-flex;align-items:flex-end;gap:6px;font-size:11px;color:var(--mute);white-space:nowrap}
-.card{display:flex;flex-direction:column;gap:4px;text-decoration:none;color:var(--ink);background:var(--card);
-border:1px solid var(--line);border-radius:12px;padding:12px 14px;transition:border-color .15s}
-.card:hover{border-color:var(--acc)}
-.ct{font-size:17px;font-weight:700}.ck{font-size:12px;color:var(--mute)}
-.cv{display:flex;align-items:center;gap:8px}.cv .hv b{font-size:22px}
-.cs{font-size:12.5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cm{font-size:13px;margin:4px 0 0}.cm li{padding:1px 0}
-.ci,.cn{font-size:13px;margin:0 0 4px;padding-left:16px}.ci li,.cn li{padding:1px 0}.ci .hv b{font-size:15px}
-.cn li{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.cf{margin-top:auto;padding-top:6px;font-size:12px;color:var(--mute);
-display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:4px 8px}.act{flex:none;fill:var(--acc);opacity:.8}.act .z{fill:var(--line)}
-.crumb{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
-.pane h2{margin:0;font-size:22px}.track{border-top:1px solid var(--line);margin-top:22px;padding-top:16px}
-.track h2{font-size:19px}.jump{margin:10px 0 0;font-size:13px}.jump a{text-decoration:none;margin-right:6px}.strip{display:flex;align-items:flex-end;gap:10px;color:var(--mute);font-size:12.5px;margin:2px 0 8px}
-.gintro{color:var(--mute);border-left:3px solid var(--line);padding-left:10px;margin:8px 0}
-h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);margin:20px 0 6px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:8px 0}
-.tile{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--tile)}
-.tile .m{font-weight:600;font-size:12px;word-break:break-word}.tile .v{font-size:24px;font-weight:700}
-.tile .v small{font-size:13px;color:var(--mute);font-weight:400}.tile .d,.tile .c{font-size:12px;color:var(--mute)}
-.up,.down{color:var(--ink)}.spark{display:block;margin:4px 0;color:var(--acc)}
-.gap{color:var(--gap);font-weight:700}.tile.nodata,.tile.overdue{border:2px dashed var(--gap);background:var(--gapbg)}
-.badge{display:inline-block;font-size:11px;border-radius:4px;padding:0 5px;margin-left:4px;
-border:1px solid currentColor;vertical-align:1px}.b-legacy{color:var(--legacy);background:var(--notebg)}
-.b-verified,.b-corrected,.b-collector{color:var(--green)}.b-req{color:var(--acc)}
-.nc{opacity:.75}.b-nc{color:var(--mute);font-size:10px}
-.dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
-.mo{display:inline-block;padding:0 .5em;border-radius:1em;line-height:1.4;white-space:nowrap;color:var(--ink)}.m-green{background:color-mix(in srgb,var(--green) 60%,transparent)}
-.m-yellow{background:color-mix(in srgb,var(--yellow) 45%,transparent)}.m-red{background:color-mix(in srgb,var(--red) 40%,transparent)}
-.m-unknown{background:color-mix(in srgb,var(--unk) 50%,transparent)}
-.s-green{background:var(--green)}.s-yellow{background:var(--yellow)}.s-red{background:var(--red)}.s-achieved{background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2.5 5.2l1.8 1.8 3.3-3.6' fill='none' stroke='white' stroke-width='1.6'/%3E%3C/svg%3E") center/100% no-repeat}.s-unknown{background:var(--unk)}
-.s-none{border:2px dashed var(--mute)}ul{padding-left:0;list-style:none;margin:0}
-li.ms,li.ev{padding:5px 0;border-bottom:1px solid var(--line)}li.ev .meta{font-size:12px;color:var(--mute)}
-li.ev:target{background:var(--sel);outline:2px solid var(--acc);border-radius:6px;padding:5px 8px}
-.chip{font-size:11px;background:var(--chip);border-radius:3px;padding:0 4px;margin-right:3px}
-.sig3{font-weight:600}.rel{font-size:12px;color:var(--mute);margin-left:12px}
-details summary{cursor:pointer;color:var(--acc);margin:6px 0}
-details>summary{position:relative;padding:5px 8px 5px 38px;margin:2px 0 2px -8px;border-radius:8px}
-details>summary:hover{background:var(--hov)}
-.small{font-size:12px}.note{background:var(--notebg);border:1px solid var(--noteln);border-radius:6px;padding:6px 10px;margin:8px 0}
-.manifesto p{font-size:15px;margin:8px 0}.legend{margin:8px 0 4px}.more{padding:4px 0 8px 26px}
-section p{margin:6px 0}.kpi{margin:10px 0 2px}
-table.cases{border-collapse:collapse;width:100%;margin:4px 0 8px;font-size:13px}
-table.cases th,table.cases td{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left;vertical-align:top}
-details summary{list-style:none}details summary::-webkit-details-marker{display:none}
-/* the expander: a chevron (an SVG mask, so it takes the theme colour) in a round button; turns down when open */
-details>summary::before,details>summary::after{content:"";position:absolute;left:6px;top:4px;width:24px;height:24px}
-details>summary::before{border-radius:50%;background:var(--sel);transition:background .15s}
-details>summary::after{background:var(--acc);transition:transform .15s;
--webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 7.5l4.5 4.5-4.5 4.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/24px no-repeat;
-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 7.5l4.5 4.5-4.5 4.5' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/24px no-repeat}
-details>summary:hover::before{background:var(--acc)}details>summary:hover::after{background:var(--card)}
-details[open]>summary::after{transform:rotate(90deg)}
-li.topic summary,.kpid summary{color:var(--ink)}
-li.topic{border-bottom:1px solid var(--line)}ul.topics{margin:0 0 4px}
-/* milestones: a sequence = a numbered rail; parallel = cards in columns of >=280px (an open one
-   takes a row of its own; the cards before it fill their row, the trailing ones keep the column width) */
-ol.topics{list-style:none;padding:0;margin:4px 0;counter-reset:step}
-ol.seq>li.topic{position:relative;padding-left:32px;counter-increment:step;border:0}
-ol.seq>li.topic::before{content:counter(step);position:absolute;left:0;top:7px;width:22px;height:22px;
-border:2px solid var(--mute);border-radius:50%;color:var(--mute);font:700 12px/18px system-ui,sans-serif;text-align:center}
-ol.seq>li.topic:not(:last-child)::after{content:"";position:absolute;left:10px;top:31px;bottom:-5px;width:2px;background:var(--line)}
-ul.par{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;container-type:inline-size}
-ul.par>li.topic{flex:0 0 100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:0 10px 0 8px;background:var(--tile)}
-@container (min-width:568px){ul.par>li.topic{flex-basis:calc((100% - 8px)/2 - .1px)}}
-@container (min-width:856px){ul.par>li.topic{flex-basis:calc((100% - 16px)/3 - .1px)}}
-@container (min-width:1144px){ul.par>li.topic{flex-basis:calc((100% - 24px)/4 - .1px)}}
-ul.par>li.topic:has(~li.topic details[open]){flex-grow:1}
-ul.par>li.topic:has(details[open]){flex-basis:100%}
-/* the milestone timeline */
-.ec{position:relative;--lw:12em;margin:8px 0 6px;font-size:13px}
-.eg{position:absolute;top:0;bottom:18px;left:calc(var(--lw) + 8px);right:8px;pointer-events:none}
-.eg i{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
-.eg .lz{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(135deg,transparent 0 4px,var(--line) 4px 5px);opacity:.6}
-.er{display:grid;grid-template-columns:var(--lw) 1fr;align-items:center;height:26px}
-.en{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;padding-right:10px;
-font-weight:600;color:var(--ink);text-decoration:none}.en:hover{color:var(--acc)}
-.et{position:relative;height:100%;margin:0 8px}
-.e-green{--c:var(--green)}.e-yellow{--c:var(--yellow)}.e-red{--c:var(--red)}.e-achieved{--c:var(--green)}
-.e-unknown,.e-none{--c:var(--unk)}
-.eb{position:absolute;top:50%;height:6px;margin-top:-3px;border-radius:3px;background:var(--c);opacity:.35}
-.ed{position:absolute;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--c);
-border:2px solid var(--c);box-sizing:border-box}.ed.ho{background:var(--card)}
-.ena{position:absolute;top:50%;transform:translateY(-50%);color:var(--mute);font-size:12px}
-.dep{position:absolute;top:-7px;height:7.75px;margin-left:-.75px;border:0 solid var(--mute);border-width:0 0 1.5px 1.5px}
-.dep.bk{border-width:0 1.5px 1.5px 0}
-.dpa{position:absolute;top:0;margin-left:-4px;border:4px solid transparent;border-top:6.5px solid var(--mute);border-bottom:0}
-.ea{height:18px}.ea .et span{position:absolute;top:2px;transform:translateX(-50%);font-size:11px;color:var(--mute);white-space:nowrap}
-.nd.seq .dot{margin-right:0}.nd .lk{display:inline-block;width:6px;height:2px;background:var(--mute);margin:0 1px}
-.cm.seq li{position:relative}.cm.seq li:not(:last-child)::after{content:"";position:absolute;left:4px;top:16px;height:8px;width:2px;background:var(--mute)}
-.st{display:block;font-size:13px}ul.md{list-style:disc;padding-left:22px;margin:4px 0}
-h4{font-size:12px;color:var(--mute);margin:10px 0 4px}.ass{margin:6px 0}
-dl.basis{display:grid;grid-template-columns:max-content 1fr;gap:2px 10px;font-size:13px;margin:6px 0}
-dl.basis dt{color:var(--mute)}dl.basis dd{margin:0;min-width:0}.b-cited{color:var(--acc)}
-dl.basis.sub{margin:0 0 4px;padding-left:8px;border-left:2px solid var(--line);grid-template-columns:fit-content(13em) minmax(0,1fr)}
-dl.basis dt{overflow-wrap:anywhere}
-.ser{display:flex;flex-wrap:wrap;gap:2px;margin:2px 0}.ser>span{border:1px solid var(--line);border-radius:4px;
-padding:0 5px;font-size:12px;text-align:right;line-height:1.35}.ser i{display:block;font-style:normal;font-size:10.5px;color:var(--mute)}
-.kst{margin:8px 0 2px;font-size:15px}p.why{margin:4px 0 8px}
-.about .md p{margin:6px 0}.about .md li{margin:3px 0}h4.ab{font-size:14px;color:var(--ink);margin:16px 0 4px}details.ab{margin:10px 0}details.ab>summary{font-size:14px;font-weight:600;color:var(--ink);cursor:pointer}
-.khead{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:14px;align-items:start;margin:6px 0}.khead .tiles{margin:0;grid-template-columns:1fr}.khead .kst{margin-top:0}
-@media (max-width:780px){.khead{grid-template-columns:1fr}}
-footer{margin:24px 0}.news{margin-top:10px}li.ev.ref,li.ev.more-ev{font-size:13px;padding:3px 0}
-/* event log pages: one plain column */
-body.log{display:block}body.log header,body.log main{max-width:980px;margin:0 auto;padding:16px}
-body.log header h1{margin:0 0 4px;font-size:22px}body.log nav a{margin-right:10px;white-space:nowrap}
-/* right: news stream */
-.stream{position:sticky;top:0;height:100vh;overflow-y:auto;border-left:1px solid var(--line);background:var(--side);
-padding:12px 12px 16px}
-.stream h3{margin:4px 0 0;color:var(--ink)}.sh{margin-bottom:6px}
-.sf{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);margin:0 0 6px}.sf input{margin:0 3px 0 0;vertical-align:-2px}
-.dh{position:sticky;top:-12px;background:var(--side);font-size:12px;font-weight:600;padding:8px 2px 3px;z-index:1}
-.si a{display:block;text-decoration:none;color:var(--ink);padding:6px 8px;margin:2px 0;border-radius:8px;
-background:var(--card);border:1px solid var(--line);transition:opacity .15s}.si a:hover{border-color:var(--acc)}
-.si .sm{display:block;font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.si .cl{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:12.5px}
-.si.sig3 .cl{font-weight:600}.si.chg a{border-left:3px solid var(--acc)}.si.chg .dot{width:9px;height:9px;margin:0 3px}
-.si.sig1 .cl{color:var(--mute)}
-/* pure-CSS pane switching: one endeavor at a time (browsers without :has() show them all) */
-@supports selector(:has(a)){
-.pane{display:none}.pane:target,.pane:has(:target){display:block}
-body:not(:has(.pane:target,.pane :target)) #intro{display:block}
-body:not(:has(.pane:target,.pane :target)) .nv.ov,body:has(#intro:target) .nv.ov{background:var(--sel);border-color:var(--acc)}
-.here{display:none}body:has(.pane:not(#intro):target,.pane:not(#intro) :target) .here{display:inline}
-.stream:has(#f-major:checked) .si:is(.sig0,.sig1,.sig2),
-.stream:has(#f-major:checked) .dg:not(:has(.sig3,.chg)){display:none}}
-@media (max-width:1280px){body{grid-template-columns:248px minmax(0,1fr)}
-.stream{grid-column:2;position:static;height:auto;border-left:0;background:none;padding:0 28px 24px}
-.dh{position:static;background:none}}
-@media (max-width:780px){html{scroll-padding-top:64px}.ec{--lw:8.5em}.ea .mn{display:none}body{display:block}main{padding:12px}
-.side{position:sticky;top:0;z-index:5;height:auto;display:flex;overflow-x:auto;gap:4px;padding:6px;
-border-right:0;border-bottom:1px solid var(--line)}
-.brand,.ng,.nleg,.nk{display:none}.nv{flex:none;padding:4px 8px}.nd{margin-left:26px}
-.nvg{display:contents}.nv.sub{margin:1px 0;border-left:0;border-radius:8px}.nv.sub .nd{margin-left:26px}
-.stream{padding:0 12px 24px}.pane{padding:12px 14px}}
-""" + kpi_charts.CSS
+def _read(name: str) -> str:
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), encoding="utf-8") as f:
+        return f.read()
+
+
+CSS = _read("site.css") + kpi_charts.CSS
 
 
 def esc(s) -> str:
@@ -614,9 +441,7 @@ def exception_badge(status) -> str:
 
 
 def _metric_labels() -> dict[str, dict[str, str]]:
-    import yaml
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "metric-labels.yaml"), encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+    return yaml.safe_load(_read("metric-labels.yaml")) or {}
 
 
 METRIC_LABELS = _metric_labels()
@@ -650,6 +475,19 @@ def label_order(sec: str, rows: list) -> list:
     return sorted(rows, key=lambda t: pos.get(t["metric"], len(pos)))
 
 _UNLABELLED: set[tuple[str, str]] = set()
+
+
+SITE_COPY: dict[str, dict] = yaml.safe_load(_read("site-copy.yaml")) or {}  # section or group -> its short labels
+
+
+def copy(key: str, field: str, default: str = "") -> str:
+    return (SITE_COPY.get(key) or {}).get(field) or default
+
+
+def gloss(sec: str, kind: str, item: dict) -> str:
+    """What a milestone or challenge is, in a few words (views/site-copy.yaml); without an
+    entry, its framework description."""
+    return (copy(sec, kind + "s", {}) or {}).get(item["slug"]) or plain_text(item.get("description"))
 
 
 def metric_label(sec: str, metric: str, definition: str | None = None) -> str:
@@ -691,25 +529,34 @@ def fmt_period(obs) -> str:
 SPARK_HOVER = 60  # most hover targets per sparkline (a long series is thinned evenly: page weight)
 
 
+def fmt_partial(d) -> str:
+    """An event date of any precision for humans: 2026-09-07, 2026-09 or 2026."""
+    try:
+        return fmt_period(d)
+    except (ValueError, IndexError):
+        return str(d)
+
+
 def spark_label(d: dt.date, kind: str) -> str:
     """A point's date as its series counts it: 2026, Mar 2026, 22 Sep 2026."""
     return str(d.year) if kind == "annual" else f"{MON[d.month - 1]} {d.year}" if kind == "monthly" else fmt_date(d)
 
 
 def sparkline(points: list[tuple[dt.date, float]], kind: str = "", w: int = 200, h: int = 34, pad: int = 3,
-              axis: str = "below", fmt=None) -> str:
+              axis: str = "below", fmt=None, ends: bool = False, hover: bool = True) -> str:
     """A line of the series; axis: "below" = its first and last date under the line,
     "left" = the first year left of it (tiny ones), "" = none. Hovering shows a point: a
     vertical strip per point (at most SPARK_HOVER) marks the point and writes its value and date
     in place of the axis labels (axis "below"), or carries them as a tooltip (the tiny ones);
     pure CSS, no script.
-    fmt: value -> display text (with its unit)."""
+    fmt: value -> display text (with its unit). ends: the axis labels carry the first and last
+    value too. hover: False = a bare line (inside a link)."""
     if len(points) < 2:
         return ""
     (a, _), (b, _) = points[0], points[-1]
     short = (lambda d: str(d.year)) if (b - a).days >= 700 else (lambda d: f"{MON[d.month - 1]} {d.year % 100:02d}")
     lw = 24 if axis == "left" else 0
-    th = h + (11 if axis == "below" else 0)
+    th = h + (14 if axis == "below" else 0)
     x0, x1 = a.toordinal(), b.toordinal()
     lo, hi = min(v for _, v in points), max(v for _, v in points)
     sx = lambda d: lw + pad + (w - lw - 2 * pad) * ((d.toordinal() - x0) / (x1 - x0) if x1 > x0 else 0.5)
@@ -717,14 +564,15 @@ def sparkline(points: list[tuple[dt.date, float]], kind: str = "", w: int = 200,
     pts = " ".join(f"{sx(d):.1f},{sy(v):.1f}" for d, v in points)
     d, v = points[-1]
     labels = ""
+    fmt = fmt or (lambda x: f"{x:.4g}")
     if axis == "below":
-        labels = (f'<text x="{pad}" y="{th - 1}" class="ax">{short(a)}</text>'
-                  f'<text x="{w - pad}" y="{th - 1}" class="ax" text-anchor="end">{short(b)}</text>')
+        end = lambda day, val: short(day) + (f": {esc(fmt(val))}" if ends else "")
+        labels = (f'<text x="{pad}" y="{th - 4}" class="ax">{end(a, points[0][1])}</text>'
+                  f'<text x="{w - pad}" y="{th - 4}" class="ax" text-anchor="end">{end(b, v)}</text>')
     elif axis == "left":
         labels = f'<text x="0" y="{h / 2 + 3:.1f}" class="ax">{a.year}</text>'
-    fmt = fmt or (lambda x: f"{x:.4g}")
     n = len(points)
-    idx = sorted({round(i * (n - 1) / (SPARK_HOVER - 1)) for i in range(SPARK_HOVER)}) if n > SPARK_HOVER else range(n)
+    idx = [] if not hover else sorted({round(i * (n - 1) / (SPARK_HOVER - 1)) for i in range(SPARK_HOVER)}) if n > SPARK_HOVER else range(n)
     hov = []
     xs = [sx(points[i][0]) for i in idx]
     for j, i in enumerate(idx):
@@ -736,7 +584,7 @@ def sparkline(points: list[tuple[dt.date, float]], kind: str = "", w: int = 200,
         if axis == "below":
             anchor = "start" if xs[j] < w * .34 else "end" if xs[j] > w * .66 else "middle"  # labels fit
             mark = (f'<circle cx="{xs[j]:.1f}" cy="{sy(pv):.1f}" r="3"/>'
-                    f'<text x="{xs[j]:.1f}" y="{th - 1}" text-anchor="{anchor}">{esc(txt)}</text>')
+                    f'<text x="{xs[j]:.1f}" y="{th - 4}" text-anchor="{anchor}">{esc(txt)}</text>')
         tip = "" if mark else f"<title>{esc(txt)}</title>"  # a visible label needs no tooltip too
         hov.append(f'<g class="sp">{tip}<rect x="{left:.1f}" width="{max(right - left, .5):.1f}" height="{th}"/>{mark}</g>')
     return (f'<svg class="spark" width="{w}" height="{th}" viewBox="0 0 {w} {th}" role="img">'
@@ -787,6 +635,18 @@ def human_value(value_text, unit, metric: str | None = None) -> tuple[str, str]:
     return str(value_text), unit
 
 
+def show_value(value_text, unit, metric: str | None = None) -> tuple[str, str]:
+    """human_value for display: thousands separated, a price with its currency in front
+    (1673 $/kg -> $1,673 /kg)."""
+    v, u = human_value(value_text, unit, metric)
+    if re.fullmatch(r"-?\d{4,}(\.\d+)?", v):
+        whole, _, frac = v.partition(".")
+        v = f"{int(whole):,}" + (f".{frac}" if frac else "")
+    if str(u).startswith("$"):
+        v, u = f"${v}", u[1:].strip()
+    return v, u
+
+
 def kpi_tile(db: sqlite3.Connection, k: sqlite3.Row, empty: str = "no data yet") -> str:
     """A metric: its name (id + definition as the tooltip), the latest value, the period
     it is for, its source, the like-for-like change of a monthly series, the series,
@@ -794,22 +654,20 @@ def kpi_tile(db: sqlite3.Connection, k: sqlite3.Row, empty: str = "no data yet")
     head = (f'<div class="m" title="{esc(k["metric"])}: {esc(k["definition"])}">'
             f'{esc(metric_label(k["section"], k["metric"], k["definition"]))}</div>')
     if k["obs"] is None:
-        return (f'<div class="tile nodata">{head}<div class="v gap">—</div>'
-                f'<div class="gap">{esc(empty)}</div><div class="d">{esc(k["unit"])}, {esc(k["cadence"])}</div></div>')
-    v, u = human_value(k["value_text"], k["unit"], k["metric"])
+        return f'<div class="tile nodata">{head}<div class="gap">{esc(empty)}</div></div>'
+    v, u = show_value(k["value_text"], k["unit"], k["metric"])
+    due = f', next update due by {fmt_date(k["next_expected"])}' if k["next_expected"] and not k["overdue"] else ""
     body = (f'<div class="v" title="{esc(k["value_text"])} {esc(k["unit"])}">{esc(v)} <small>{esc(u)}</small></div>'
             + ladder_html(k["value_text"], k["metric"]) +
-            f'<div class="d"><span title="published {esc(k["known_at"])}">{esc(fmt_period(k["obs"]))}</span> · '
+            f'<div class="d"><span title="published {esc(k["known_at"])}{due}">{esc(fmt_period(k["obs"]))}</span> · '
             f'{source_links(k["metric"], k["source"])}{badge("legacy") if k["verification"] == "legacy" else ""}</div>')
     if k["year_ago_obs"] is not None and k["unit"] != "doublings":  # monthly: the like-for-like change (the
         # seasonal cycle cancels); not for a gap series (a cross-check's residual has no year-on-year meaning)
         body += (f'<div class="c" title="{esc(fmt_period(k["year_ago_obs"]))}: {esc(k["year_ago_value_text"])}">'
                  f'{_arrow(k["year_ago_change_text"])} vs {esc(fmt_period(k["year_ago_obs"]))}</div>')
-    body += sparkline(*spark_points(db, k), fmt=lambda x: " ".join(human_value(f"{x:.6g}", k["unit"], k["metric"])))
+    body += sparkline(*spark_points(db, k), fmt=metric_fmt(k))
     if k["overdue"]:
         body += f'<div class="gap">update overdue since {esc(fmt_date(k["next_expected"]))}</div>'
-    elif k["next_expected"]:
-        body += f'<div class="d">next update due by {esc(fmt_date(k["next_expected"]))}</div>'
     return f'<div class="tile{" overdue" if k["overdue"] else ""}">{head}{body}</div>'
 
 
@@ -841,7 +699,6 @@ def spark_points(db: sqlite3.Connection, k: sqlite3.Row) -> tuple[list[tuple[dt.
     return pts, KIND_NAMES.get(kind, kind)
 
 
-CITED = '<span class="badge b-cited">cited as evidence</span>'
 TOPIC_EVENTS = 5   # front page: latest non-evidence events per topic; the rest are in the event log
 
 
@@ -861,11 +718,45 @@ REL_WORDS = {"update": "updates", "followup": "follows up on", "retraction": "re
              "confirmation": "confirms"}
 
 
+_DATE = rf"\d{{1,2}} (?:{'|'.join(calendar.month_name[1:])}) \d{{4}}"
+
+
+def headline(claim, limit: int = 120) -> str:
+    """A one-line version of an event's claim (which runs to a paragraph; the event log has it
+    whole): without its parentheses and its date (shown next to it), cut at a clause."""
+    t = str(claim or "")
+    for _ in range(2):  # nested ones
+        t = re.sub(r"\s*\([^()]*\)", "", t)
+    t = re.sub(rf"^On {_DATE},? ", "", t)
+    t = re.sub(rf" on {_DATE}(?=[ ,.;:])", "", t, count=1).strip()
+    t = t[:1].upper() + t[1:]
+    if len(t) <= limit:
+        return t.rstrip(".")
+    ends = [m.start() for m in re.finditer(r"[,;:] | [—–] ", t[:limit + 1]) if m.start() >= limit * .6]
+    return (t[:ends[-1]] if ends else t[:limit].rsplit(" ", 1)[0]).rstrip(" ,;:") + "…"
+
+
+def ref_li(e: sqlite3.Row, succ: dict | None = None, limit: int = 120) -> str:
+    """An event as one line: its date and headline, linked to its entry in the event log. A
+    superseded or withdrawn one (cited evidence keeps them) says so and links its successor."""
+    succ, eid, note = succ or {}, e["id"], ""
+    if not e["effective"]:
+        seen: set[str] = set()
+        while succ.get(eid) and eid not in seen:
+            seen.add(eid)
+            eid = succ[eid]
+        gone = eid in succ  # no effective successor: a tombstone, not in the log
+        note = f'<span class="badge">since {"withdrawn" if gone else "corrected"}</span>'
+        eid = None if gone else eid
+    text = esc(headline(e["claim"], limit))
+    body = f'<a href="{esc(ev_href(e["section"], eid))}">{text}</a>' if eid else text
+    return (f'<li class="rf"><time>{esc(fmt_partial(e["date"]))}</time><span>{body}{note}'
+            f'{exception_badge(e["verification_status"])}</span></li>')
+
+
 def event_li(e: sqlite3.Row, names: dict[str, str], succ: dict[str, str] | None = None,
-             anchor: bool = True, cited: bool = False, note: str = "", replaced: bool = False) -> str:
+             anchor: bool = True) -> str:
     """anchor: carry the #ev-<section>-<id> target (the event log: its first occurrence);
-    cited: the event is evidence of the assessment it is listed under; note: an extra badge;
-    replaced: the event is superseded or withdrawn (shown as cited evidence): link its successor.
     names: topic -> name, and ("ev", event id) -> (date, claim) of the section's events
     (lifecycle links show the linked event's date and claim, not its id)."""
     sig = int(e["significance"] or 0)
@@ -891,20 +782,23 @@ def event_li(e: sqlite3.Row, names: dict[str, str], succ: dict[str, str] | None 
                 + (' <span class="mute">(corrected version)</span>' if t != eid else ""))
     rels = "".join(f'<div class="rel">↳ {esc(REL_WORDS.get(r.get("rel"), r.get("rel")))} {target(r.get("id"))}</div>'
                    for r in json.loads(e["relates"] or "[]") if isinstance(r, dict))
-    if replaced and succ.get(e["id"]):
-        rels += f'<div class="rel">↳ since corrected: {target(e["id"])}</div>'
     rels += "".join(f'<div class="rel" title="{esc(s)}">↳ corrects (or adds sources to) an earlier record: '
                     f'<s class="mute">{about(s)}</s></div>' for s in json.loads(e["supersedes"] or "[]"))
     aid = f' id="ev-{esc(e["section"])}-{esc(e["id"])}"' if anchor else ""
     return (f'<li class="ev sig{sig}"{aid}>'
             f'<div class="meta">{esc(e["date"])} · {esc(e["kind"])} · '
             f'<span title="significance {sig}/3">{"●" * sig}{"○" * (3 - sig)}</span> · '
-            f'published {esc(e["known_at"])}{exception_badge(e["verification_status"])}'
-            f'{CITED if cited else ""}{f" <span class=badge>{esc(note)}</span>" if note else ""}</div>'
-            f'<div>{esc(e["claim"])}</div><div>{chips} {links}</div>{rels}</li>')
+            f'published {esc(e["known_at"])}{exception_badge(e["verification_status"])}</div>'
+            f'<div>{esc(e["claim"])}</div><div class="src">{chips} {links}</div>{rels}</li>')
 
 
 # --- Markdown (the framework's prose: inline emphasis/links, paragraphs, bullet lists) ---------
+def plain_text(text) -> str:
+    """Markdown inline -> plain text, unescaped."""
+    t = re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", str(text or ""))
+    return re.sub(r"\*\*?(\S.*?\S|\S)\*\*?", r"\1", t)
+
+
 def md_inline(text) -> str:
     t = esc(text)
     t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
@@ -1006,7 +900,6 @@ def dot(status, title: str | None = None) -> str:
     return f'<span class="dot s-{esc(st)}" title="{esc(title or STATUS_WORDS.get(st, "not yet assessed"))}"></span>'
 
 
-CHALLENGE_KEY = (("green", "a real step forward"), ("yellow", "only small steps"), ("red", "stalled or set back"))
 
 
 def momentum(status, title: str | None = None, text: str = "") -> str:
@@ -1034,15 +927,9 @@ def assessment_note(m) -> str:
     return f'<div class="mute small">{note}</div>' if note else ""
 
 
-def assessment_html(m: sqlite3.Row, rationale: bool = True,
-                    tech_title: str = "How this was assessed: the data, the benchmark and the rubric rule") -> str:
-    """The judgment behind a status (shown under its status line): the previous status,
-    rationale (unless the caller shows it) and the structured basis."""
-    if not m["assessment_id"]:
-        return '<div class="gap">not yet assessed</div>'
-    # the status line it expands from already shows the dot, label and date
-    out = ['<div class="ass">' + (assessment_note(m) if rationale else ""),
-           f'<div>{esc(m["rationale"])}</div>' if rationale else ""]
+def assessment_html(m: sqlite3.Row) -> str:
+    """How a status was judged, folded: the previous status, the outlook (a milestone's ETA and its
+    cruxes, path, blockers), then the audit detail (data window, benchmark, rubric rule, ETA method)."""
     basis = json.loads(m["basis"] or "null") or {}
     rows = [(k, BASIS_LABELS[k], basis_html(basis[k])) for k in BASIS_LABELS if basis.get(k) not in (None, "", [], {})]
     eta = basis.get("eta")
@@ -1056,19 +943,10 @@ def assessment_html(m: sqlite3.Row, rationale: bool = True,
         i = next(i for i, (k, _, _) in enumerate(rows) if k == "eta")
         rows[i:i + 1] = [("eta", "ETA", esc(head))] + [
             (f"eta_{k}", ETA_LABELS[k], basis_html(eta[k])) for k in ETA_LABELS if eta.get(k) not in (None, "", [], {})]
-    dl = lambda rs: "".join(f"<dt>{esc(label)}</dt><dd>{v}</dd>" for _, label, v in rs)
-    # the outlook (a milestone's ETA and its cruxes, path, blockers) is for every reader; how the
-    # status was derived (the data window, benchmark, rubric rule, ETA method, ...) is audit detail: folded
-    if outlook := [r for r in rows if r[0] in OUTLOOK_KEYS]:
-        out.append(f'<dl class="basis">{dl(outlook)}</dl>')
-    by = f'<div class="mute small">by {esc(m["by"])} · {events_n(len(json.loads(m["evidence"] or "[]")), "evidence ")}</div>'
-    if tech := [r for r in rows if r[0] not in OUTLOOK_KEYS]:  # the run that made it is audit detail too
-        out.append(f'<details class="tech"><summary>{esc(tech_title)}'
-                   f'</summary><dl class="basis">{dl(tech)}</dl>{by}</details>')
-    else:
-        out.append(by)
-    out.append("</div>")
-    return "".join(out)
+    rows.sort(key=lambda r: r[0] not in OUTLOOK_KEYS)  # the outlook first (stable)
+    dl = "".join(f"<dt>{esc(label)}</dt><dd>{v}</dd>" for _, label, v in rows)
+    return fold("How this was judged", assessment_note(m) + (f'<dl class="basis">{dl}</dl>' if dl else "")
+                + f'<p class="mute small">Assessed {esc(fmt_date(m["made_at"]))} by {esc(m["by"])}.</p>')
 
 
 def topic_events(db: sqlite3.Connection, sec: str, topic: str) -> list[sqlite3.Row]:
@@ -1077,101 +955,54 @@ def topic_events(db: sqlite3.Connection, sec: str, topic: str) -> list[sqlite3.R
                       "ORDER BY e.date_end DESC, e.known_at DESC, e.id DESC", (sec, topic)).fetchall()
 
 
-def events_ul(evs, names, succ, shown: set, limit: int | None = None, more: str = "") -> str:
-    """A front-page event list (no anchors: those are in the event log): the first
-    `limit` events, then a link (`more`) to the rest in the event log. Every listed
-    event, shown or not, counts as placed under a topic (`shown`)."""
-    shown.update(e["id"] for e in evs)
-    out = [event_li(e, names, succ, anchor=False) for e in evs[:limit]]
-    if limit is not None and len(evs) > limit:
-        out.append(f'<li class="ev more-ev"><a href="{esc(more)}">+{events_n(len(evs) - limit, "older ")}: '
-                   "the section's event log</a></li>")
-    return "<ul>" + "".join(out) + "</ul>"
-
-
-def evidence_and_events(db, sec: str, topic: str, m: sqlite3.Row | None, names, succ, shown: set) -> str:
-    """The assessment's cited evidence (whatever its topic tags; a since-superseded
-    record is shown as cited, flagged), then the topic's other events."""
+def evidence_fold(db, sec: str, topic: str, m: sqlite3.Row | None, succ) -> str:
+    """Folded: the assessment's cited evidence, all of it, whatever its topic tags (a
+    since-superseded record is shown as cited, flagged), then the topic's latest other events
+    and a link to the rest. Every event is one line, linked to its full entry in the event log."""
     out = []
-    cited = json.loads(m["evidence"] or "[]") if m and m["assessment_id"] else []
+    cited = list(dict.fromkeys(json.loads(m["evidence"] or "[]"))) if m and m["assessment_id"] else []
+    evs = [e for e in topic_events(db, sec, topic) if e["id"] not in set(cited)]
     if cited:
         rows = {r["id"]: r for r in db.execute(
             f"SELECT * FROM events WHERE section=? AND id IN ({','.join('?' * len(cited))})", (sec, *cited))}
-        lis = []
-        # newest first, like every other event list (the assessor's citation order is arbitrary:
-        # a years-old benchmark source must not head the list); unknown ids last
-        cited = sorted(cited, key=lambda i: (i in rows, rows[i]["date_end"] or "" if i in rows else "",
-                                             rows[i]["known_at"] or "" if i in rows else "", i), reverse=True)
-        for eid in cited:
-            e = rows.get(eid)
-            if e is None:
-                lis.append(f'<li class="ev"><span class="gap">{esc(eid)}: not in the ledger as of this date</span></li>')
-            elif e["effective"]:
-                lis.append(event_li(e, names, succ, anchor=False, cited=True))
-                shown.add(eid)
-            else:
-                lis.append(event_li(e, names, succ, anchor=False, cited=True, replaced=True,
-                                    note="since corrected" if e["superseded_by"] else "since withdrawn"))
-        out.append(f"<h4>Cited evidence ({len(cited)})</h4><ul>{''.join(lis)}</ul>")
-    evs = [e for e in topic_events(db, sec, topic) if e["id"] not in set(cited)]
+        # newest first, like every other event list (the assessor's citation order is arbitrary); unknown ids last
+        found = sorted(rows.values(), key=lambda e: (e["date_end"] or "", e["known_at"] or "", e["id"]), reverse=True)
+        lis = [ref_li(e, succ) for e in found]
+        lis += [f'<li class="rf"><span></span><span>{esc(i)}: not in the ledger as of this date</span></li>'
+                for i in cited if i not in rows]
+        out.append(f'<ul>{"".join(lis)}</ul>')
     if evs:
-        out.append(f"<h4>{'Other events' if cited else 'Events'} ({len(evs)})</h4>"
-                   + events_ul(evs, names, succ, shown, TOPIC_EVENTS, f"{log_page(sec)}#{topic_anchor(topic)}"))
-    elif not cited:
-        out.append('<div class="mute">no events tagged yet</div>')
-    return "".join(out)
+        if cited:
+            out.append("<h4>Other events on this topic</h4>")
+        out.append(f'<ul>{"".join(ref_li(e, succ) for e in evs[:TOPIC_EVENTS])}</ul>')
+        if len(evs) > TOPIC_EVENTS:
+            out.append(f'<p class="small"><a href="{esc(log_page(sec))}#{esc(topic_anchor(topic))}">'
+                       f'{events_n(len(evs) - TOPIC_EVENTS, "more ")}</a></p>')
+    if not out:
+        return ""
+    title = f"Evidence: {events_n(len(cited))}" if cited else f"Related events: {len(evs)}"
+    return fold(title, "".join(out))
 
 
-def evidence_fold(db, sec: str, topic: str, m: sqlite3.Row | None, names, succ, shown: set,
-                  other: str = "") -> str:
-    """evidence_and_events folded, its counts in the summary (a KPI's and a milestone's)."""
-    cited = json.loads(m["evidence"] or "[]") if m and m["assessment_id"] else []
-    n_other = len({e["id"] for e in topic_events(db, sec, topic)} - set(cited))
-    what = ", ".join(x for x in ((f"{len(cited)} cited by the assessment" if cited else ""),
-                                 (f"{n_other} {other}" if n_other and other else
-                                  events_n(n_other, "other ") if n_other else "")) if x) or "none yet"
-    return (f'<details class="kev"><summary>Evidence and news: {what}</summary><div class="more">'
-            f'{evidence_and_events(db, sec, topic, m, names, succ, shown)}</div></details>')
+def fold(title: str, body: str, cls: str = "") -> str:
+    """A folded detail (title: escaped HTML)."""
+    return f'<details class="fold{" " + cls if cls else ""}"><summary>{title}</summary><div class="in">{body}</div></details>'
 
 
-def topic_li(db, sec: str, item: dict, m: sqlite3.Row | None, kind: str, names, succ, shown: set) -> str:
-    """One milestone/challenge, README-style (dot, name, definition, status line); the
-    detail (criteria, assessment, evidence) expands."""
-    topic = f"{kind}:{item['slug']}"
-    # events = tagged with the topic, or cited by its assessment
-    evs = {e["id"] for e in topic_events(db, sec, topic)}
-    evs |= set(json.loads(m["evidence"] or "[]")) if m and m["assessment_id"] else set()
-    assessed = bool(m and m["assessment_id"])
-    head = (f'{dot(m["status"]) if assessed and kind == "milestone" else (dot(None) if kind == "milestone" else "")}'
-            f'<b>{md_inline(item["name"])}:</b> {md_inline(item["description"])}')
-    if kind == "milestone" or assessed:
-        label = esc(m["label"]) if assessed else ""
-        if assessed and kind == "challenge":  # the verdict in its pill: "[🐇 Advancing] renewables passed coal..."
-            verdict, _, rest = str(m["label"]).partition(":")
-            label = f'{momentum(m["status"], text=verdict)} {esc(rest.strip())}'
-        st = (f'{label} <span class="mute">· assessed {esc(m["made_at"])}</span>'
-              if assessed else '<span class="gap">not yet assessed</span>')
-        head += f'<span class="st">{st} <span class="mute">· {events_n(len(evs))}</span></span>'
-    else:
-        head += f'<span class="st mute">{events_n(len(evs))}</span>'
-    body = ""
-    if item.get("details"):
-        body += '<ul class="md">' + "".join(f"<li>{md_inline(d)}</li>" for d in item["details"]) + "</ul>"
-    pre = [t for m_id in item.get("precursors") or [] for t in db.execute(
-        "SELECT * FROM latest_kpi WHERE section=? AND metric=? AND NOT retired", (sec, m_id))]
-    if pre:   # the milestone's precursor ladder: the best achieved so far (a record series
-        # without values: no qualifying case recorded, which is not proof that none exists)
-        body += ('<h4>Closest so far</h4><div class="tiles">' + "".join(kpi_tile(db, t, empty="none documented yet") for t in pre) + "</div>")
-    if kind == "milestone":
-        body += assessment_html(m) if m else '<div class="gap">not yet assessed</div>'
-    elif assessed:
-        body += assessment_html(m, tech_title="How the momentum was judged: advances, setbacks and prospects")
-    # a milestone's evidence folds (its detail is criteria + assessment + evidence: long);
-    # a challenge's events are its whole detail
-    body += (evidence_fold(db, sec, topic, m, names, succ, shown) if kind == "milestone"
-             else evidence_and_events(db, sec, topic, m, names, succ, shown))
-    return (f'<li class="topic" id="t-{esc(sec)}-{esc(kind)}-{esc(item["slug"])}"><details><summary>{head}</summary>'
-            f'<div class="more">{body}</div></details></li>')
+def verdict(label) -> tuple[str, str]:
+    """An assessment label's verdict and the reason after it: "Stalled: flat since 2021" ->
+    ("Stalled", "Flat since 2021")."""
+    word, _, rest = str(label or "").partition(":")
+    rest = rest.strip()
+    return word.strip(), rest[:1].upper() + rest[1:] if not re.match(r"[a-z]+[A-Z]", rest) else rest
+
+
+def status_word(m: sqlite3.Row | None) -> str:
+    """A status as its marker and word: (x) Stalled."""
+    if not (m and m["assessment_id"]):
+        return f'<span class="vd v-none">{dot(None)}Not yet assessed</span>'
+    st = m["status"] if m["status"] in STATUS_WORDS else "none"
+    return f'<span class="vd v-{esc(st)}">{dot(m["status"])}{esc(verdict(m["label"])[0])}</span>'
 
 
 # The milestone timeline's time axis runs from the as-of date to 2100, compressed (log of
@@ -1180,7 +1011,6 @@ def topic_li(db, sec: str, item: dict, m: sqlite3.Row | None, kind: str, names, 
 ETA_K = 2.0
 ETA_LATER = 9.0  # % of the track
 ETA_TICKS = (2027, 2028, 2030, 2035, 2040, 2050, 2060, 2075, 2100)
-ETA_MAJOR = (2030, 2050)  # the tick labels kept on a phone
 
 
 def sequential(fsec: dict | None) -> bool:
@@ -1230,144 +1060,177 @@ def eta_order(items: list, by_topic: dict) -> list:
     return sorted(items, key=key)
 
 
-def eta_chart(sec: str, items: list, by_topic: dict, seq: bool, as_of: dt.date) -> str:
-    """The milestones on one (compressed) time axis: dot = median year (hollow: after 2100),
-    bar = 80% range. A sequence keeps its order, with arrows from each milestone to the
-    next; independent milestones are sorted soonest first (eta_order)."""
-    now = as_of.year + (as_of.timetuple().tm_yday - .5) / 365.25
-    rows = [(it, m, _eta(m)) for it in (items if seq else eta_order(items, by_topic))
-            for m in [by_topic.get(f"milestone:{it['slug']}")]]
-    if not any(e or _achieved(m) for _, m, e in rows):
-        return ""
-    after = lambda y: y is None or y > 2100
-    yr = lambda y: "after 2100" if after(y) else str(y)
-    out, prev = [], None
-    for it, m, e in rows:
-        st = m["status"] if m and m["assessment_id"] else "none"
-        x, marks, hollow = None, [], ""
-        if _achieved(m):
-            x, tip = 0.0, f'{it["name"]}: achieved'
-        elif e:
-            x = _year_x(e["p50"], now)
-            hollow = " ho" if after(e["p50"]) else ""
-            pa = f'; {round(100 * e["p_achieved"])}% chance by 2100' if e["p_achieved"] is not None else ""
-            # no p10 by 2100: even the 10% quantile is after 2100 (or never)
-            rng = f'{yr(e["p10"])}–{yr(e["p90"])}' if not after(e["p10"]) else "after 2100 or never"
-            tip = f'{it["name"]}: median {yr(e["p50"])}, 80% range {rng}{pa}'
-            if not after(e["p10"]):
-                a, b = _year_x(e["p10"], now), (100.0 if after(e["p90"]) else _year_x(e["p90"], now))
-                marks.append(f'<i class="eb" style="left:{a:.1f}%;width:{max(b - a, .6):.1f}%"></i>')
-        if x is None:
-            marks.append('<span class="ena">no ETA yet</span>')
-        else:
-            marks.append(f'<i class="ed{hollow}" style="left:{x:.1f}%" title="{esc(tip)}"></i>')
-        if seq and prev is not None and x is not None:
-            # down from the previous dot to the row boundary, along it, then down into this dot
-            way = "fw" if x >= prev else "bk"  # back: expected before its predecessor
-            marks.append(f'<i class="dep {way}" style="left:{min(x, prev):.1f}%;width:{abs(x - prev):.1f}%"></i>'
-                         f'<i class="dpa" style="left:{x:.1f}%"></i>')
-        prev = x
-        out.append(f'<div class="er e-{esc(st)}"><a class="en" href="#t-{esc(sec)}-milestone-{esc(it["slug"])}" '
-                   f'title="{esc(it["name"])}">{plain_md(it["name"])}</a><div class="et">{"".join(marks)}</div></div>')
-    ticks, last = [], -99.0
+def eta_text(m: sqlite3.Row | None) -> tuple[str, str]:
+    """A milestone's forecast as its row shows it: (year or chance, what that is)."""
+    if _achieved(m):
+        return "Achieved", ""
+    e = _eta(m)
+    if not e:
+        return "—", "no forecast"
+    if e["p50"] is not None and e["p50"] <= 2100:
+        return f'~{e["p50"]}', ""
+    return (f'{round(100 * e["p_achieved"])}%', "chance by 2100") if e["p_achieved"] is not None else ("After 2100", "")
+
+
+def eta_ticks(now: float) -> list[tuple[int, float]]:
+    out, last = [], 0.0
     for y in ETA_TICKS:
         x = eta_x(y, now)
-        if x >= 6 and x - last >= 7:
-            ticks.append((y, x))
+        if x >= 9 and x - last >= 9:
+            out.append((y, x))
             last = x
-    grid = ("".join(f'<i style="left:{x:.1f}%"></i>' for _, x in ticks)
-            + f'<b class="lz" style="left:{100 - ETA_LATER:.1f}%"></b>')
-    axis = ('<span style="left:0;transform:none">now</span>'
-            + "".join(f'<span{"" if y in ETA_MAJOR else ' class="mn"'} style="left:{x:.1f}%">{y}</span>'
-                      for y, x in ticks)
-            + f'<span style="left:100%;transform:translateX(-100%)">later</span>')
-    cap = ("Expected year: dot = median (hollow: after 2100), bar = 80% range"
-           + ("; arrows: each milestone is expected after the one before" if seq else "")
-           + ". The time axis is compressed: the farther out, the more years per step.")
-    return (f'<div class="ec{" seq" if seq else ""}"><div class="eg">{grid}</div>{"".join(out)}'
-            f'<div class="er ea"><span></span><div class="et">{axis}</div></div></div>'
-            f'<div class="mute small">{cap}</div>')
+    return out
+
+
+def eta_track(m: sqlite3.Row | None, name: str, now: float) -> str:
+    """A milestone's forecast on the (compressed) time axis: dot = median year (hollow: after
+    2100), bar = 80% range."""
+    after = lambda y: y is None or y > 2100
+    yr = lambda y: "after 2100" if after(y) else str(y)
+    marks, e = [], _eta(m)
+    if _achieved(m):
+        marks.append(f'<i class="ed" style="left:0" title="{esc(name)}: achieved"></i>')
+    elif e:
+        pa = f'; {round(100 * e["p_achieved"])}% chance by 2100' if e["p_achieved"] is not None else ""
+        # no p10 by 2100: even the 10% quantile is after 2100 (or never)
+        rng = f'{yr(e["p10"])}–{yr(e["p90"])}' if not after(e["p10"]) else "after 2100 or never"
+        if not after(e["p10"]):
+            a, b = _year_x(e["p10"], now), (100.0 if after(e["p90"]) else _year_x(e["p90"], now))
+            marks.append(f'<i class="eb" style="left:{a:.1f}%;width:{max(b - a, .6):.1f}%"></i>')
+        marks.append(f'<i class="ed{" ho" if after(e["p50"]) else ""}" style="left:{_year_x(e["p50"], now):.1f}%" '
+                     f'title="{esc(name)}: median {yr(e["p50"])}, 80% range {rng}{pa}"></i>')
+    grid = "".join(f'<i class="gl" style="left:{x:.1f}%"></i>' for _, x in eta_ticks(now))
+    return f'<div class="et"><i class="lz" style="left:{100 - ETA_LATER:.1f}%"></i>{grid}{"".join(marks)}</div>'
+
+
+def eta_axis(now: float) -> str:
+    return ('<div class="axis"><span></span><div class="et"><span style="left:0;transform:none">now</span>'
+            + "".join(f'<span style="left:{x:.1f}%">{y}</span>' for y, x in eta_ticks(now) if x < 100 - ETA_LATER - 4)
+            + f'<span style="left:{100 - ETA_LATER / 2:.1f}%">2100+</span></div><span class="ty">expected</span></div>')
+
+
+def topic_li(db, sec: str, item: dict, m: sqlite3.Row | None, kind: str, succ, now: float,
+             axis: bool = True) -> str:
+    """One milestone or challenge: a row (name and gloss; its forecast or momentum) that opens to
+    the definition, where it stands and why, with the criteria, judgment and evidence folded.
+    The anchor is inside the detail, so a link to it opens the row. axis: False = none of the
+    section's milestones has a forecast (assessments before rubric v2), the row gives the status."""
+    topic = f"{kind}:{item['slug']}"
+    assessed = bool(m and m["assessment_id"])
+    word = verdict(m["label"])[0] if assessed else ""  # its reason is the rationale in short
+    name = f'<span class="tn"><b>{plain_md(item["name"])}</b><span>{esc(gloss(sec, kind, item))}</span></span>'
+    if kind == "milestone" and not axis:
+        head = name + status_word(m)
+    elif kind == "milestone":
+        big, small = eta_text(m)
+        head = (f'{name}{eta_track(m, item["name"], now)}<span class="ty"><b>{esc(big)}</b>'
+                f'{f"<small>{esc(small)}</small>" if small else ""}</span>')
+    else:
+        head = name + (momentum(m["status"], text=word) if assessed else '<span class="mute small">not yet assessed</span>')
+    body = [f'<p>{md_inline(item["description"])}</p>']
+    if assessed:
+        mark = momentum(m["status"], text=word) if kind == "challenge" else status_word(m)
+        body.append(f'<p>{mark}</p><p>{esc(m["rationale"])}</p>')
+    else:
+        body.append('<p class="mute">Not yet assessed.</p>')
+    pre = [t for m_id in item.get("precursors") or [] for t in db.execute(
+        "SELECT * FROM latest_kpi WHERE section=? AND metric=? AND NOT retired", (sec, m_id))]
+    if pre:   # the milestone's precursor ladder: the best achieved so far (a record series
+        # without values: no qualifying case recorded, which is not proof that none exists)
+        body.append('<h4>Closest so far</h4><div class="tiles">'
+                    + "".join(kpi_tile(db, t, empty="none documented yet") for t in pre) + "</div>")
+    folds = ""
+    if item.get("details"):
+        folds += fold("Exact criteria" if kind == "milestone" else "More detail",
+                      '<ul class="md">' + "".join(f"<li>{md_inline(d)}</li>" for d in item["details"]) + "</ul>")
+    folds += (assessment_html(m) if assessed else "") + evidence_fold(db, sec, topic, m, succ)
+    st = m["status"] if assessed else "none"
+    return (f'<li class="e-{esc(st)}"><details><summary>{head}<i class="chev"></i></summary>'
+            f'<div class="op" id="t-{esc(sec)}-{esc(kind)}-{esc(item["slug"])}">{"".join(body)}<div>{folds}</div></div></details></li>')
 
 
 def kpi_about_html(db, sec: str, about, tiles: dict, definition: str = "") -> tuple[str, set[str]]:
     """framework.yaml kpi_about: markdown, or {summary, sections: [{title?, text?, chart?, metrics?, fold?}]}
     (a chart id of views/kpi_charts.py; metrics = tiles shown with the section), opened by the
-    KPI's framework definition (the headline tile names it; the precise wording folds here).
-    Returns the folded explainer and the metrics it placed."""
+    KPI's framework definition. Every titled section folds. Returns the folded explainer and
+    the metrics it placed."""
     if not about and not definition:
         return "", set()
     if isinstance(about, str):
         about = {"sections": [{"text": about}]}
-    about = about or {"summary": "The KPI's precise definition"}
     placed: set[str] = set()
     as_of = D(db.execute("SELECT value FROM build_info WHERE key='as_of'").fetchone()[0])
-    body = [f'<p class="kdef"><b>The KPI, as defined:</b> {md_inline(definition)}</p>'] if definition else []
-    for part in about.get("sections") or []:
-        sec_body = [md_block(part.get("text"))]
+    body = [f"<p>{md_inline(definition)}</p>"] if definition else []
+    for part in (about or {}).get("sections") or []:
+        part_body = [md_block(part.get("text"))]
         if (ch := part.get("chart")) and ch in kpi_charts.CHARTS:
-            sec_body.append(kpi_charts.CHARTS[ch](db, as_of))
+            part_body.append(kpi_charts.CHARTS[ch](db, as_of))
         ts = [tiles[m] for m in part.get("metrics") or [] if m in tiles]
         placed |= {t["metric"] for t in ts}
         if ts:
-            sec_body.append('<div class="tiles">' + "".join(kpi_tile(db, t) for t in ts) + "</div>")
-        if part.get("fold") and part.get("title"):   # a detail: folded under its title
-            body.append(f'<details class="ab"><summary>{md_inline(part["title"])}</summary>{"".join(sec_body)}</details>')
-            continue
-        if part.get("title"):
-            body.append(f'<h4 class="ab">{md_inline(part["title"])}</h4>')
-        body += sec_body
-    summary = about.get("summary") or "What this measures and how it is judged"
-    return (f'<details class="about"><summary>{md_inline(summary)}</summary>'
-            f'<div class="more md">{"".join(body)}</div></details>'), placed
+            part_body.append('<div class="tiles">' + "".join(kpi_tile(db, t) for t in ts) + "</div>")
+        body.append(fold(md_inline(part["title"]), "".join(part_body)) if part.get("title") else "".join(part_body))
+    return fold("What exactly we measure", "".join(body)), placed
 
 
-def kpi_block(db, sec: str, s: sqlite3.Row, ms: list, names, succ, shown: set, fsec: dict | None = None) -> str:
-    """The KPI, top down. Shown: the headline tile(s) next to the status and why (the
-    rationale). Folded: its precise definition and how it is built (framework.yaml kpi_about:
-    the story, charts and the tiles of its parts), how the status was judged (the basis), the evidence
-    and news, and the section's other metrics."""
+def kpi_block(db, sec: str, s: sqlite3.Row, ms: list, succ, fsec: dict | None = None) -> str:
+    """The KPI: its latest value, the verdict on its pace, its history. One fold holds the rest:
+    why the verdict, the precise definition and how the KPI is built, a counting KPI's cases, how
+    it was judged, the evidence and the section's other metrics."""
+    fsec = fsec or {}
     tiles = db.execute("SELECT * FROM latest_kpi WHERE section=? AND NOT retired "
                        "ORDER BY required DESC, metric", (sec,)).fetchall()
     km = next((m for m in ms if m["kind"] == "kpi"), None)
     assessed = bool(km and km["assessment_id"])
-    # the heading only: the headline tile names the metric; the framework's precise
-    # definition opens the folded explainer
-    out = [f'<div class="kpiblk" id="t-{esc(sec)}-kpi"><h3>KPI</h3>']
-    heads = [t for t in tiles if t["required"]]
-    # shown: the required metric(s) only (or every tile, while none is required); the explainer
-    # places its tiles; the rest folds (an overdue or empty one keeps its warning in the fold)
-    main = heads or tiles
-    about, placed = kpi_about_html(db, sec, (fsec or {}).get("kpi_about"),
-                                   {t["metric"]: t for t in tiles if t not in heads}, s["kpi"])
+    t = headline_metric(db, sec)
+    about, placed = kpi_about_html(db, sec, fsec.get("kpi_about"), {x["metric"]: x for x in tiles}, s["kpi"])
     # precursor series are shown with their milestone (topic_li)
-    placed |= {p for it in (fsec or {}).get("milestones") or [] for p in it.get("precursors") or []}
-    main = [t for t in main if t in heads or t["metric"] not in placed]
-    rest = label_order(sec, [t for t in tiles if t not in main and t["metric"] not in placed])
-    status = (f'{dot(km["status"])}<b>{esc(km["label"])}</b> <span class="mute">· assessed {esc(km["made_at"])}</span>'
-              if assessed else f'{dot(None)}<span class="gap">not yet assessed</span>')
-    why = f'{assessment_note(km)}<p class="why">{esc(km["rationale"])}</p>' if assessed else ""
-    lead = ""
-    if not tiles:
-        lead = '<div class="gap">no KPI metric tracked yet</div>'
-    elif not heads:
-        lead = '<div class="mute">none of these metrics is the official KPI yet</div>'
-    if main and len(main) <= 2:  # the headline next to its status
-        out.append(f'<div class="khead"><div class="tiles">{"".join(kpi_tile(db, t) for t in main)}</div>'
-                   f'<div><div class="kst">{status}</div>{why}{lead}</div></div>')
+    placed |= {p for it in fsec.get("milestones") or [] for p in it.get("precursors") or []}
+    rest = label_order(sec, [x for x in tiles if x["metric"] not in placed])
+    word, why = verdict(km["label"]) if assessed else ("", "")
+    has = t is not None and t["obs"] is not None
+    measure = copy(sec, "measure") or (metric_label(sec, t["metric"], t["definition"]) if t is not None else plain_text(s["kpi"]))
+    if has:
+        v, u = show_value(t["value_text"], t["unit"], t["metric"])
+        num = f'<div class="kv">{esc(v)} <small>{esc(u)}</small></div>'
+        when = f'{esc(fmt_period(t["obs"]))} · {source_links(t["metric"], t["source"])}'
+        if t["overdue"]:
+            when += f' · update overdue since {esc(fmt_date(t["next_expected"]))}'
+        num += f'<div class="mute small">{when}</div>'
     else:
-        out.append(f'<div class="kst">{status}</div>{why}{lead}')
-        if main:
-            out.append('<div class="tiles">' + "".join(kpi_tile(db, t) for t in main) + "</div>")
-    out.append(cases_html(db, sec))   # a counting KPI's cases (robots-hardware): the case for each
-    out.append(about)
-    if assessed:
-        out.append(assessment_html(km, rationale=False,
-                                   tech_title="How the status was judged: the data window, the pace benchmark, the rule"))
-    out.append(evidence_fold(db, sec, "kpi", km, names, succ, shown, "other KPI news"))
-    if rest:
-        out.append(f"<details><summary>{len(rest)} more metric(s) we track</summary>"
-                   '<div class="tiles">' + "".join(kpi_tile(db, t) for t in rest) + "</div></details>")
-    return "".join(out) + "</div>"
+        num = f'<div class="kv no">{esc(copy(sec, "no_value", "Not measured yet"))}</div>'
+    # an unassessed KPI without a value has said it all in its "no value" line
+    status = f'<p class="ks">{status_word(km)}{". " + esc(why) if why else ""}</p>' if has or not assessed or km["status"] != "unknown" else ""
+    chart = ""
+    if has:
+        pts, kind = spark_points(db, t)
+        # the series can be coarser than the headline and end before it: then its end values would
+        # contradict the number next to it
+        chart = sparkline(pts, kind, w=440, h=120, pad=5, ends=bool(pts) and pts[-1][1] == t["value"], fmt=metric_fmt(t))
+    title = f"Why “{esc(word)}”, and how we measure it" if assessed and km["status"] != "unknown" else "How we measure it"
+    detail = "".join([
+        f'<p>{esc(km["rationale"])}</p>' if assessed else "", about, cases_html(db, sec),
+        assessment_html(km) if assessed else "", evidence_fold(db, sec, "kpi", km, succ),
+        fold(f"All the numbers we follow here: {len(rest)}", '<div class="tiles">' + "".join(kpi_tile(db, x) for x in rest) + "</div>")
+        if rest else ""])
+    return (f'<div class="kpi{"" if chart else " solo"}"><div><div class="kn">{esc(measure)}</div>{num}{status}</div>{chart}</div>'
+            + f'<details class="fold"><summary>{title}</summary><div class="in" id="t-{esc(sec)}-kpi">{detail}</div></details>')
+
+
+def metric_fmt(t: sqlite3.Row):
+    """value -> the metric's display text with its unit (a chart's labels)."""
+    def f(x: float) -> str:
+        v, u = show_value(f"{x:.6g}", t["unit"], t["metric"])
+        return f"{v}{'' if u.startswith('/') or u == '%' else ' '}{u}"
+    return f
+
+
+def headline_metric(db, sec: str) -> sqlite3.Row | None:
+    """The metric whose number stands for the KPI: a required one (with data first), else one
+    that becomes required later."""
+    return db.execute("SELECT k.* FROM latest_kpi k JOIN metrics m USING (section, metric) WHERE k.section=? "
+                      "AND NOT k.retired AND (k.required OR COALESCE(m.required_from, '') != '') "
+                      "ORDER BY k.required DESC, k.obs IS NULL, k.metric", (sec,)).fetchone()
 
 
 def cases_html(db, sec: str) -> str:
@@ -1393,7 +1256,7 @@ def cases_html(db, sec: str) -> str:
         plat = esc(c["platform"]) + (f' <span class="mute">({esc(c["form"])})</span>' if c["form"] else "")
         n_other = makers[ledger._deploy_key(c)[0]] - 1
         if n_other:
-            plat += f' <span class="mute">· also at {n_other} other customer(s)</span>'
+            plat += f' <span class="mute">· also at {n_other} other customer{"" if n_other == 1 else "s"}</span>'
         job = esc(c["job"])
         for u in c["updates"]:   # later reports: shown, never overwriting what the work was
             job += (f'<br><span class="mute small">{esc(u["status"])}, reported '
@@ -1408,15 +1271,13 @@ def cases_html(db, sec: str) -> str:
             f'<td>{esc(c["customer"])}' + (f'<br><span class="mute">{esc(c["site"])}</span>' if c["site"] else "")
             + f'</td><td>{job}</td><td>{esc(c["robots"] or "—")}</td>'
             f'<td class="small">“{esc(c["autonomy"] or "")}”</td><td>{status}</td></tr>')
-    as_of = db.execute("SELECT value FROM build_info WHERE key='as_of'").fetchone()
-    when = f" as of {esc(fmt_date(as_of[0]))}" if as_of else ""
     more = f' <span class="mute">(and {len(other)} since reported ended or disputed)</span>' if other else ""
-    return (f'<details class="cases" open><summary>The {len(at_work)} deployment(s) at work{when}{more}</summary>'
+    return (f'<details class="fold"><summary><span>The deployments we count: {len(at_work)}{more}</span></summary><div class="in"><div class="scroll">'
             '<table class="cases"><tr><th>Since</th><th>Maker · platform</th><th>Customer</th><th>Job</th>'
-            '<th>Robots</th><th>Autonomy, as reported</th><th>Status</th></tr>' + "".join(rows) + "</table></details>")
+            '<th>Robots</th><th>Autonomy, as reported</th><th>Status</th></tr>' + "".join(rows) + "</table></div></div></details>")
 
 
-SUPP_MAJOR = 10  # a supplemental pane's notable developments (significance 3) shown before the event log
+SECTION_NEWS = 5  # an endeavor's latest major events; the rest are in the event log
 
 
 def indicators(db, sec: str, inputs: bool = False) -> list[sqlite3.Row]:
@@ -1433,98 +1294,77 @@ def major_events(db, sec: str) -> list[sqlite3.Row]:
                       "ORDER BY date_end DESC, known_at DESC, id DESC", (sec,)).fetchall()
 
 
-def supplemental_html(db, sec: str, names, succ) -> str:
-    """A section with no KPI, milestones or challenges (a supplemental one): what we do
-    track there, the indicators (registry metrics, none of them a KPI) and the notable
-    developments (significance 3)."""
-    out = ['<div class="mute">Outside the five endeavors: no KPI, milestones or challenges, so nothing here is '
-           'assessed. We keep an eye on a few indicators and the notable developments.</div>']
+def supplemental_html(db, sec: str) -> str:
+    """A section with no KPI, milestones or challenges (a supplemental one): the indicators we
+    follow there (registry metrics, none of them a KPI)."""
     tiles, inputs = indicators(db, sec), indicators(db, sec, inputs=True)
-    out.append("<h3>Indicators we track</h3>" + (
-        '<div class="tiles">' + "".join(kpi_tile(db, t) for t in tiles) + "</div>" if tiles
-        else '<div class="mute">none registered yet</div>'))
+    out = []
+    if tiles:
+        out.append('<div class="hd"><h2>Numbers we follow</h2></div><div class="tiles">'
+                   + "".join(kpi_tile(db, t) for t in tiles) + "</div>")
     if inputs:
-        out.append(f"<details><summary>Fine print: {len(inputs)} input series behind the indicators above</summary>"
-                   '<div class="tiles">' + "".join(kpi_tile(db, t) for t in inputs) + "</div></details>")
-    major = major_events(db, sec)
-    if major:
-        out.append(f'<h3>Notable developments</h3><div class="mute small">The {min(SUPP_MAJOR, len(major))} '
-                   f'latest of {len(major)} major (significance ●●●) events, by event date.</div>'
-                   + events_ul(major, names, succ, set(), SUPP_MAJOR, log_page(sec)))
+        out.append(fold(f"The {len(inputs)} series behind them", '<div class="tiles">'
+                        + "".join(kpi_tile(db, t) for t in inputs) + "</div>"))
     return "".join(out)
 
 
-def section_html(db: sqlite3.Connection, s: sqlite3.Row, fsec: dict | None = None, n_recent: int = 8,
-                 covered: bool = True, crumb: str = "", head: str = "", track: bool = False) -> str:
-    """One endeavor's pane, or (track) one section of a multi-section endeavor's pane
-    (Robots and Automation: Software, Hardware). crumb: a kicker over the title (a
-    supplemental section's group); head: extra header HTML (the activity strip)."""
+def section_html(db: sqlite3.Connection, s: sqlite3.Row, fsec: dict | None = None, covered: bool = True,
+                 track: bool = False) -> str:
+    """One endeavor's view, or (track) one section of a multi-section endeavor's view (Robots
+    and Automation: AI, Robots): KPI, milestones, challenges, latest major news."""
     sec = s["section"]
     fsec = fsec or {}
     ms = db.execute("SELECT * FROM milestone_status WHERE section=? ORDER BY ord", (sec,)).fetchall()
     by_topic = {m["target"]: m for m in ms}
-    names = {r["topic"]: r["name"] for r in db.execute("SELECT topic, name FROM topics WHERE section=?", (sec,))}
-    names.update({("ev", r[0]): (r[1], r[2]) for r in db.execute("SELECT id, date, claim FROM events WHERE section=?",
-                                                                 (sec,))})
     # superseded id -> its effective successor (follow chains), so links always land on a shown event
     succ = dict(db.execute("SELECT id, superseded_by FROM events WHERE section=? AND NOT effective", (sec,)).fetchall())
-    framework = bool(s["kpi"] or fsec.get("milestones") or fsec.get("challenges"))
-    shown: set[str] = set()
-    crumb = f'<div class="crumb">{esc(crumb)}</div>' if crumb else ""
-    out = [f'<section class="{"track" if track else "pane"}" id="{esc(sec)}">{crumb}'
-           f'<h2>{icon(sec)} {esc(s["title"])}</h2>{head}']
+    as_of = D(db.execute("SELECT value FROM build_info WHERE key='as_of'").fetchone()[0])
+    now = as_of.year + (as_of.timetuple().tm_yday - .5) / 365.25
+    h = "h2" if track else "h1"
+    out = [f'<section class="{"track" if track else "pane"}" id="{esc(sec)}"><{h}>{icon(sec)} {esc(s["title"])}</{h}>']
+    out.append(lead(sec))
     if not covered:
         out.append('<div class="note">Not covered by this period\'s bulletins: shown is the ledger '
                    'as of the cutoff, for reference.</div>')
-    out.append(md_block(fsec.get("intro")))
+    if fsec.get("intro"):
+        out.append(fold("Why it matters", md_block(fsec["intro"])))
     if s["kpi"]:
-        out.append(kpi_block(db, sec, s, ms, names, succ, shown, fsec))
-    elif not framework:
-        out.append(supplemental_html(db, sec, names, succ))
-    for kind, title in (("milestone", "Milestone Countdown"),
-                        ("challenge", fsec.get("challenges_heading") or "Major Open Challenges")):
-        items = fsec.get(kind + "s") or []
-        if not items:
-            if framework:
-                out.append(f'<h3>{esc(title)}</h3><div class="gap">none listed in the framework</div>')
-            continue
+        out.append(kpi_block(db, sec, s, ms, succ, fsec))
+    elif not (fsec.get("milestones") or fsec.get("challenges")):
+        out.append(supplemental_html(db, sec))
+    if items := fsec.get("milestones") or []:
         seq = sequential(fsec)
-        ordered = items if kind == "challenge" or seq else eta_order(items, by_topic)
-        lis = [topic_li(db, sec, it, by_topic.get(f"{kind}:{it['slug']}"), kind, names, succ, shown) for it in ordered]
-        if kind == "challenge":
-            key = ""
-            if any((by_topic.get(f"challenge:{it['slug']}") or {"assessment_id": None})["assessment_id"] for it in items):
-                key = ('<div class="mute small">Momentum over the last 12 months: '
-                       + " ".join(momentum(st, text=w) for st, w in CHALLENGE_KEY) + "</div>")
-            out.append(f'<h3>{md_inline(title)}</h3>{key}<ul class="topics">{"".join(lis)}</ul>')
-            continue
-        as_of = D(db.execute("SELECT value FROM build_info WHERE key='as_of'").fetchone()[0])
-        out.append(f'<h3>{md_inline(title)}</h3><div class="mute small">'
-                   + ("A sequence: each milestone is expected after the one before it." if seq else
-                      "Independent fronts: these can fall in any order.") + "</div>"
-                   + eta_chart(sec, items, by_topic, seq, as_of)
-                   + (f'<ol class="topics seq">{"".join(lis)}</ol>' if seq else f'<ul class="topics par">{"".join(lis)}</ul>'))
-
-    evs = db.execute("SELECT * FROM current_events WHERE section=? "
-                     "ORDER BY known_at DESC, date_end DESC, significance DESC, id DESC", (sec,)).fetchall()
-    if not evs:
-        out.append('<div class="gap">no events in the ledger yet</div>')
-        return "".join(out) + "</section>"
-    beyond = topic_events(db, sec, "beyond")
-    if beyond:
-        out.append(f'<details class="news"><summary>Beyond the framework: {events_n(len(beyond))}</summary>'
-                   f'<div class="more">{events_ul(beyond, names, succ, shown, TOPIC_EVENTS, log_page(sec) + "#t-beyond")}'
-                   "</div></details>")
-    # events no framework topic lists (e.g. tags of a since-changed framework): never silently dropped
-    other = [e for e in evs if e["id"] not in shown]
-    if other:
-        out.append(f'<details class="news"><summary>Events under no current topic: {len(other)}</summary>'
-                   f'<div class="more">{events_ul(other, names, succ, shown, TOPIC_EVENTS, log_page(sec) + "#t-other")}'
-                   "</div></details>")
-    out.append(f'<details class="news"><summary>Latest news: the {min(n_recent, len(evs))} most recently '
-               f'published of {len(evs)} events</summary><div class="more">{events_ul(evs[:n_recent], names, succ, shown)}'
-               f'<p><a href="{esc(log_page(sec))}">All {len(evs)} events: the event log</a></p></div></details>')
+        axis = any(_eta(m) or _achieved(m) for it in items for m in [by_topic.get(f"milestone:{it['slug']}")])
+        lis = "".join(topic_li(db, sec, it, by_topic.get(f"milestone:{it['slug']}"), "milestone", succ, now, axis)
+                      for it in (items if seq else eta_order(items, by_topic)))
+        hint = "in the order we expect them" if seq else "soonest first" if axis else ""
+        hint += "; the bar is the 80% range" if axis else ""
+        out.append(f'<div class="hd"><h2>Milestones</h2><span class="mute">{hint}</span></div>'
+                   + (f'{eta_axis(now)}<ul class="tl">' if axis else '<ul class="tl ch">') + f"{lis}</ul>")
+    if items := fsec.get("challenges") or []:
+        title, _, aside = (fsec.get("challenges_heading") or "Open challenges").replace("Major Open Challenges", "Open challenges").partition(" (")
+        lis = "".join(topic_li(db, sec, it, by_topic.get(f"challenge:{it['slug']}"), "challenge", succ, now) for it in items)
+        out.append(f'<div class="hd"><h2>{md_inline(title)}</h2><span class="mute">{md_inline(aside.rstrip(")")) + "; " if aside else ""}'
+                   f'progress over the last 12 months</span></div><ul class="tl ch">{lis}</ul>')
+    out.append(section_news(db, sec))
     return "".join(out) + "</section>"
+
+
+def lead(key: str) -> str:
+    q = copy(key, "question")
+    return f'<p class="lead">{esc(q)}</p>' if q else ""
+
+
+def section_news(db, sec: str) -> str:
+    """A section's latest major events (else its latest ones), one line each, and the event log."""
+    n = db.execute("SELECT COUNT(*) FROM current_events WHERE section=?", (sec,)).fetchone()[0]
+    if not n:
+        return ""
+    evs = major_events(db, sec)[:SECTION_NEWS] or db.execute(
+        "SELECT * FROM current_events WHERE section=? ORDER BY date_end DESC, known_at DESC, id DESC LIMIT ?",
+        (sec, SECTION_NEWS)).fetchall()
+    return (f'<div class="hd"><h2>Latest news</h2><a href="{esc(log_page(sec))}">All {events_n(n)}</a></div>'
+            f'<ul>{"".join(ref_li(e, limit=170) for e in evs)}</ul>')
 
 
 def event_log_html(db: sqlite3.Connection, s: sqlite3.Row, as_of: dt.date, fw: dict,
@@ -1552,9 +1392,8 @@ def event_log_html(db: sqlite3.Connection, s: sqlite3.Row, as_of: dt.date, fw: d
         lis = []
         for e in tevs:
             if e["id"] in shown:
-                claim = e["claim"] or ""
                 lis.append(f'<li class="ev ref">{esc(e["date"])} · <a href="#ev-{esc(sec)}-{esc(e["id"])}">'
-                           f'{esc(claim[:140] + ("…" if len(claim) > 140 else ""))}</a></li>')
+                           f'{esc(headline(e["claim"]))}</a></li>')
             else:
                 lis.append(event_li(e, names, succ, anchor=True))
                 shown.add(e["id"])
@@ -1562,14 +1401,14 @@ def event_log_html(db: sqlite3.Connection, s: sqlite3.Row, as_of: dt.date, fw: d
         toc.append(f'<a href="#{esc(aid)}">{md_inline(name)} ({len(tevs)})</a>')
         body.append(f'<h3 id="{esc(aid)}">{md_inline(name)} ({len(tevs)})</h3><ul>{"".join(lis)}</ul>')
     title = f'{fw["title"]}{f" — {period}" if period else ""}: {s["title"]}, event log'
-    when = f"as of <b>{esc(as_of)}</b>" + (f" (period {esc(period)})" if period else "")
+    when = f"as of {esc(fmt_date(as_of))}" + (f" (period {esc(period)})" if period else "")
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f"<title>{esc(title)} (as of {esc(as_of)})</title><style>{CSS}</style></head><body class=\"log\">"
-            f'<header><h1>{esc(s["title"])}: event log</h1>'
-            f'<div class="asof">All {events_n(len(evs))} {when}, newest first. An event with multiple topics '
-            f'is listed under the first and linked from the others. <a href="{esc(home)}#{esc(sec)}">← dashboard</a></div>'
-            f'<nav>{"".join(toc)}</nav></header><main><section id="{esc(sec)}">{"".join(body)}</section>'
+            f'<header class="top"><nav><a class="brand" href="{esc(home)}">{esc(fw["title"])}</a>'
+            f'<a href="{esc(home)}#{esc(sec)}">← {esc(s["title"])}</a></nav></header><main>'
+            f'<h1>{esc(s["title"])}: all events</h1><p class="lead">{events_n(len(evs))} {when}, newest first within each topic.</p>'
+            f'<div class="jump">{"".join(toc)}</div><section id="{esc(sec)}">{"".join(body)}</section>'
             "</main></body></html>\n")
 
 
@@ -1624,36 +1463,10 @@ def write_pages(out_dir: str, pgs: dict[str, str], prune: bool = False) -> list[
     return written
 
 
-def legend_html() -> str:
-    dots = "".join(f"<li>{dot(st)}<b>{esc(st)}</b>: {esc(w)}</li>" for st, w in STATUS_WORDS.items())
-    return (
-        '<details class="legend"><summary>How to read this page</summary><div class="more">'
-        "<p>Each endeavor has a <b>KPI</b> (the needle we watch), a <b>milestone countdown</b> "
-        "(concrete, checkable events) and <b>open challenges</b> (the problems standing in the way). "
-        "Click any line to expand its detail: the precise criteria, the current assessment and "
-        "its reasoning, and the evidence.</p>"
-        f'<p>Status (KPIs and milestones), per the status rubric:</p><ul class="md">{dots}'
-        f"<li>{dot(None)}<b>not yet assessed</b></li></ul>"
-        "<p>A KPI's status is its <i>pace</i> toward the goal versus the pace the goal needs, not its level. "
-        "A milestone's status is its evidence-based ETA. Both change only on newer evidence.</p>"
-        "<p>An open challenge's status is its <i>momentum</i> over the last 12 months, not how close it is "
-        "to being solved: " + " ".join(momentum(st, text=w) for st, w in CHALLENGE_KEY) + ". "
-        "Because the window rolls, a status can also drop with no new evidence, once the step that earned "
-        "it is more than 12 months old.</p>"
-        "<p>An endeavor's milestones are either a <b>sequence</b> (each expected after the one before: "
-        "numbered, joined by a line) or <b>independent fronts</b> (any order: cards). Its timeline puts "
-        "them on one time axis: the median year and the 80% range of each ETA.</p>"
-        "<p>Every fact shown is checked against its linked sources and carries the date it became public. "
-        f'The exception is {badge("legacy")}: entries carried over from the 2025 pilot report, not yet '
-        "checked. “As of” means only what was public by that date is included.</p>"
-        "</div></details>")
-
-
 ICONS = {"robots-software": "💻", "robots-hardware": "🦾", "rockets": "🚀", "fusion": "⚡", "health": "🧬",
          "climate": "🌍", "exobrain": "🧠", "knowledge-beyond": "🔭", "society-cohesion": "🤝", "robots-and-automation": "🤖"}
-ACTIVITY_WEEKS = 16  # the activity histogram (events per week)
-CARD_INDS, CARD_MAJOR = 4, 3  # a supplemental card: its first indicators, its latest major events
-STREAM_N = 100  # events in the news stream (+ the status changes over the same span)
+STREAM_N = 100  # events in the news view (+ the status changes over the same span)
+HOME_NEWS = 5   # the home page's latest news, one per section
 
 
 def icon(key: str) -> str:
@@ -1666,175 +1479,42 @@ def slug(text: str) -> str:
 
 def plain_md(text) -> str:
     """Markdown inline -> escaped plain text (for places that must not contain links)."""
-    t = re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", str(text or ""))
-    return esc(re.sub(r"\*\*?(\S.*?\S|\S)\*\*?", r"\1", t))
+    return esc(plain_text(text))
 
 
-def topic_dot(m: sqlite3.Row) -> str:
-    """A milestone's dot, its name and status label as the tooltip."""
-    st = m["status"] if m["assessment_id"] else None
-    return dot(st, f'{m["name"]}: {m["label"] if st else "not yet assessed"}')
+def board_row(db, key: str, title: str, tracks: list[str]) -> str:
+    """An endeavor on the home page's scoreboard: one line per section, each with what is
+    measured, its history, the latest value and the verdict."""
+    lines = []
+    for sec in tracks:
+        t = headline_metric(db, sec)
+        km = db.execute("SELECT * FROM milestone_status WHERE section=? AND kind='kpi'", (sec,)).fetchone()
+        val = '<span class="mute">—</span>'
+        spark = ""
+        if t is not None and t["obs"] is not None:
+            v, u = show_value(t["value_text"], t["unit"], t["metric"])
+            val = f'<span title="{esc(fmt_period(t["obs"]))}"><b>{esc(v)}</b> <small>{esc(u)}</small></span>'
+            spark = sparkline(*spark_points(db, t), w=112, h=32, pad=3, axis="", hover=False)
+        measure = copy(sec, "measure") or (metric_label(sec, t["metric"], t["definition"]) if t is not None else "")
+        lines.append(f'<span class="rl"><span class="rm">{esc(measure)}</span><span class="rs">{spark}</span>'
+                     f'<span class="rv">{val}</span><span class="rp">{status_word(km)}</span></span>')
+    return (f'<a class="row" href="#{esc(key)}"><span class="rn">{icon(key)}<span>{esc(title)}</span></span>'
+            f'<span>{"".join(lines)}</span></a>')
 
 
-def glance(db: sqlite3.Connection, sec: str, as_of: dt.date, seq: bool = False) -> dict:
-    """The at-a-glance facts of a section: KPI status + headline metric, milestones (seq: a
-    sequence), activity."""
-    ms = db.execute("SELECT * FROM milestone_status WHERE section=? ORDER BY ord", (sec,)).fetchall()
-    # headline: a required metric (with data first); else one that becomes required later
-    req = db.execute("SELECT k.* FROM latest_kpi k JOIN metrics m USING (section, metric) WHERE k.section=? "
-                     "AND NOT k.retired AND (k.required OR COALESCE(m.required_from, '') != '') "
-                     "ORDER BY k.required DESC, k.obs IS NULL, k.metric", (sec,)).fetchall()
-    n_ev, last = db.execute("SELECT COUNT(*), MAX(known_at) FROM current_events WHERE section=?", (sec,)).fetchone()
-    # events per week, the last ACTIVITY_WEEKS weeks to as_of (oldest first)
-    weeks = [0] * ACTIVITY_WEEKS
-    for (k,) in db.execute("SELECT known_at FROM current_events WHERE section=?", (sec,)):
-        w = (as_of - D(k)).days // 7
-        if 0 <= w < ACTIVITY_WEEKS:
-            weeks[ACTIVITY_WEEKS - 1 - w] += 1
-    km = next((m for m in ms if m["kind"] == "kpi"), None)
-    return {"km": km if km and km["assessment_id"] else None,
-            "mils": [m for m in ms if m["kind"] == "milestone"], "seq": seq,
-            "n_ch": sum(m["kind"] == "challenge" for m in ms),
-            "head": req[0] if req else None, "n_ev": n_ev, "last": last, "weeks": weeks,
-            # a section without a KPI: its indicators with data, its major events
-            "inds": [t for t in indicators(db, sec) if t["obs"] is not None], "major": major_events(db, sec)}
-
-
-def merged(gs: list[dict]) -> dict:
-    """The activity of several sections together (a multi-section endeavor)."""
-    lasts = [g["last"] for g in gs if g["last"]]
-    return {"n_ev": sum(g["n_ev"] for g in gs), "last": max(lasts) if lasts else None,
-            "weeks": [sum(w) for w in zip(*(g["weeks"] for g in gs))], "n_ch": sum(g["n_ch"] for g in gs)}
-
-
-def activity_bars(weeks: list[int], as_of: dt.date, w: int = 96, h: int = 20) -> str:
-    """News per week as a labelled bar chart (the newest week at the right)."""
-    if not any(weeks):
-        return f'<span class="actw">no news in the last {len(weeks)} weeks</span>'
-    top, bw, Z = max(weeks) or 1, w / len(weeks), ' class="z"'
-    bars = "".join(f'<rect x="{i * bw + .5:.1f}" y="{h - max(1.0, h * n / top):.1f}" width="{bw - 1.5:.1f}" '
-                   f'height="{max(1.0, h * n / top):.1f}"{"" if n else Z}/>'
-                   for i, n in enumerate(weeks))
-    return (f'<span class="actw">news per week <svg class="act" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img"><title>news per week, '
-            f'the {len(weeks)} weeks to {as_of}: {", ".join(map(str, weeks))}</title>{bars}</svg></span>')
-
-
-def _ago(day: str, as_of: dt.date) -> str:
-    n = (as_of - D(day)).days
-    return ("today" if n <= 0 else "yesterday" if n == 1 else f"{n} days ago" if n < 14
-            else f"{n // 7} weeks ago" if n < 60 else f"{n // 30} months ago" if n < 730 else f"{n // 365} years ago")
-
-
-def recency(last: str | None, as_of: dt.date) -> str:
-    """How fresh an endeavor's news is: the latest event's age, brighter = fresher."""
-    if not last:
-        return '<span class="rc r-cold" title="no news yet">no news</span>'
-    n = (as_of - D(last)).days
-    txt = ("today" if n <= 0 else f"{n}d ago" if n < 14 else f"{n // 7}w ago" if n < 60
-           else f"{n // 30}mo ago" if n < 730 else f"{n // 365}y ago")
-    cls = "r-hot" if n <= 7 else "r-warm" if n <= 30 else "r-cold"
-    return f'<span class="rc {cls}" title="latest news published {esc(last)} ({_ago(last, as_of)})">{txt}</span>'
-
-
-def _value(t: sqlite3.Row, named: bool = False) -> str:
-    """A metric's latest value (named: with its short name after it, for an indicator)."""
-    label = metric_label(t["section"], t["metric"], t["definition"])
-    v, u = human_value(t["value_text"], t["unit"], t["metric"])
-    return (f'<span class="hv" title="{esc(label)}, {esc(fmt_period(t["obs"]))}"><b>{esc(v)}</b> {esc(u)}'
-            + (f' <span class="mute">{esc(label)}</span>' if named else "") + "</span>")
-
-
-def _headline(db, g: dict, w: int, h: int, axis: str = "below") -> str:
-    t = g["head"]
-    if t is None or t["obs"] is None:
-        return f'<span class="mute">{"no KPI data yet" if t is not None else "no KPI metric yet"}</span>'
-    return _value(t) + sparkline(*spark_points(db, t), w=w, h=h, pad=2, axis=axis,
-                                 fmt=lambda x: " ".join(human_value(f"{x:.6g}", t["unit"], t["metric"])))
-
-
-def _kpi_dot(g: dict) -> str:
-    km = g["km"]
-    return dot(km["status"], f'KPI: {km["label"]}') if km else dot(None, "KPI: not yet assessed")
-
-
-def nav_rows(db, sec: str, g: dict, has_kpi: bool) -> str:
-    """The KPI line (status dot, latest value, series) and the milestone dots; none without
-    a KPI (a supplemental section: no one value stands for it)."""
-    if not has_kpi:
-        return ""
-    dots = ('<i class="lk"></i>' if g["seq"] else "").join(topic_dot(m) for m in g["mils"])
-    return (f'<span class="nk">{_kpi_dot(g)}{_headline(db, g, 70, 16, "left")}</span>'
-            + (f'<span class="nd{" seq" if g["seq"] else ""}" title="milestones'
-               f'{", in sequence" if g["seq"] else ""}">{dots}</span>' if dots else ""))
-
-
-def nav_item(db, sec: str, title: str, g: dict, covered: bool, has_kpi: bool, as_of: dt.date) -> str:
-    return (f'<a class="nv{"" if covered else " ncov"}" href="#{esc(sec)}">'
-            f'<span class="nt">{icon(sec)}<span class="nn">{esc(title)}</span>{recency(g["last"], as_of)}</span>'
-            f'{nav_rows(db, sec, g, has_kpi)}</a>')
-
-
-def nav_group(db, gid: str, title: str, tracks: list, as_of: dt.date) -> str:
-    """A multi-section endeavor: its title, then one sub-item per section."""
-    m = merged([g for _, _, g, _, _ in tracks])
-    out = [f'<div class="nvg"><a class="nv" href="#{esc(gid)}"><span class="nt">{icon(gid)}'
-           f'<span class="nn">{esc(title)}</span>{recency(m["last"], as_of)}</span></a>']
-    for sec, stitle, g, cov, has_kpi in tracks:
-        out.append(f'<a class="nv sub{"" if cov else " ncov"}" href="#{esc(sec)}"><span class="nt">{icon(sec)}'
-                   f'<span class="nn">{esc(stitle)}</span></span>{nav_rows(db, sec, g, has_kpi)}</a>')
-    return "".join(out) + "</div>"
-
-
-def card_track(db, kpi_line: str, g: dict) -> str:
-    """A section's KPI and milestones on an overview card."""
-    km = g["km"]
-    if not kpi_line:  # a supplemental section: its indicators and latest major events instead
-        inds = [f'<li>{_value(t, True)} <span class="mute">({esc(fmt_period(t["obs"]))})</span></li>'
-                for t in g["inds"][:CARD_INDS]]
-        if len(g["inds"]) > CARD_INDS:
-            inds.append(f'<li class="mute">+{len(g["inds"]) - CARD_INDS} more</li>')
-        out = ('<div class="ck">No KPI: outside the five endeavors. '
-               + (f'Indicators we track:</div><ul class="ci">{"".join(inds)}</ul>' if inds
-                  else "No indicators tracked yet.</div>"))
-        if g["major"]:
-            out += ('<div class="ck">Latest major developments:</div><ul class="cn">'
-                    + "".join(f'<li><span class="mute">{esc(e["date"])}</span> {esc(e["claim"])}</li>'
-                              for e in g["major"][:CARD_MAJOR]) + "</ul>")
-    else:
-        status = (f'{dot(km["status"])}<span>{esc(km["label"])}</span>' if km
-                  else f'{dot(None)}<span class="mute">KPI not yet assessed</span>')
-        out = (f'<div class="ck">KPI: {plain_md(kpi_line)}</div><div class="cv">{_headline(db, g, 120, 26)}</div>'
-               f'<div class="cs">{status}</div>')
-    mils = "".join(f'<li>{topic_dot(m)}{plain_md(m["name"])}</li>' for m in g["mils"])
-    return out + (f'<ul class="cm{" seq" if g["seq"] else ""}">{mils}</ul>' if mils else "")
-
-
-def card_foot(m: dict, as_of: dt.date) -> str:
-    facts = [f'{m["n_ev"]} events'] + ([f'{m["n_ch"]} open challenges'] if m["n_ch"] else [])
-    return (f'<div class="cf"><span>{" · ".join(facts)}</span>'
-            f'{activity_bars(m["weeks"], as_of)}</div>')
-
-
-def card(db, sec: str, title: str, kpi_line: str, g: dict, as_of: dt.date) -> str:
-    """The overview's card of an endeavor (all of it one link to its pane)."""
-    return (f'<a class="card" href="#{esc(sec)}"><div class="ct">{icon(sec)}<span class="nn">{esc(title)}</span>'
-            f'{recency(g["last"], as_of)}</div>{card_track(db, kpi_line, g)}{card_foot(g, as_of)}</a>')
-
-
-def group_card(db, gid: str, title: str, tracks: list, as_of: dt.date) -> str:
-    """A multi-section endeavor's card: its sections side by side."""
-    m = merged([g for _, _, g, _, _ in tracks])
-    body = "".join(f'<div class="trk"><div class="tt">{icon(sec)} {esc(stitle)}</div>{card_track(db, kl, g)}</div>'
-                   for sec, stitle, g, kl, _ in tracks)
-    return (f'<a class="card wide" href="#{esc(gid)}"><div class="ct">{icon(gid)}<span class="nn">{esc(title)}'
-            f'</span>{recency(m["last"], as_of)}</div><div class="trks">{body}</div>{card_foot(m, as_of)}</a>')
-
-
-def strip(m: dict, as_of: dt.date) -> str:
-    """A pane's activity line: event count, the latest news, news per week."""
-    return (f'<div class="strip"><span>{m["n_ev"]} events'
-            + (f' · latest news published {esc(m["last"])} ({_ago(m["last"], as_of)})' if m["last"] else "")
-            + f'</span>{activity_bars(m["weeks"], as_of, 80, 16)}</div>')
+def next_milestones(db, fsecs: list[dict]) -> str:
+    """Each section's soonest milestone still ahead, soonest first."""
+    rows = []
+    for fs in fsecs:
+        by = {m["target"]: m for m in db.execute("SELECT * FROM milestone_status WHERE section=?", (fs["id"],))}
+        ahead = [(e["p50"], it) for it in fs.get("milestones") or []
+                 for m in [by.get(f"milestone:{it['slug']}")] if (e := _eta(m)) and not _achieved(m)
+                 and e["p50"] is not None and e["p50"] <= 2100]
+        if ahead:
+            y, it = min(ahead, key=lambda x: x[0])
+            rows.append((y, f'<li><a class="ln yr" href="#t-{esc(fs["id"])}-milestone-{esc(it["slug"])}"><span>~{y}</span>'
+                            f'<span>{esc(gloss(fs["id"], "milestone", it))}</span></a></li>'))
+    return "".join(li for _, li in sorted(rows, key=lambda r: r[0]))
 
 
 def status_changes(db: sqlite3.Connection, since: str) -> list[dict]:
@@ -1860,180 +1540,188 @@ def status_changes(db: sqlite3.Connection, since: str) -> list[dict]:
     return out
 
 
-def stream_html(db: sqlite3.Connection, as_of: dt.date, where: dict[str, tuple[str, str]], anchors: set[str]) -> str:
-    """The news stream: the latest events by the date they became known, with the status
-    changes of the same span (all of them while there are fewer events). where: section ->
-    (its pane, its display title), for the sections with a pane only (a period's frozen
-    framework may lack some), so every link lands. anchors: the topic anchors on the page."""
+def news_items(db: sqlite3.Connection, where: dict[str, tuple[str, str]]) -> tuple[list[dict], str]:
+    """The latest events by the date they became known and the real status changes of the same
+    span (all of them while there are fewer events), newest first; and that span's start. A first
+    assessment is our bookkeeping, not news. where: section -> (its view, its title), for the
+    sections with a view only (a period's frozen framework may lack some), so every link lands."""
     secs = list(where)
     evs = db.execute(f"SELECT * FROM current_events WHERE section IN ({','.join('?' * len(secs))}) "
                      "ORDER BY known_at DESC, significance DESC, date_end DESC, id DESC LIMIT ?",
                      (*secs, STREAM_N)).fetchall()
     since = evs[-1]["known_at"] if len(evs) == STREAM_N else ""
-    # a first assessment is our bookkeeping, not news: only real changes go in the stream
-    changes = [c for c in status_changes(db, since) if c["section"] in where and c["prev"]]
-    if not evs and not changes:
-        return '<aside class="stream"><h3>Latest news</h3><div class="mute">no events yet</div></aside>'
-    items: list[tuple[str, int, str]] = []
-    for c in changes:
-        sec = c["section"]
-        pane, title = where[sec]
-        a = f't-{sec}-{c["target"].replace(":", "-")}'
-        frm = f'{marker(c["prev"], c["kind"])}→'
-        items.append((c["day"], 0,
-                      f'<li class="si chg x-{esc(pane)}"><a href="#{esc(a if a in anchors else sec)}">'
-                      f'<span class="sm">{icon(sec)} {esc(title)} · status change</span>'
-                      f'<span class="cl">{frm}{marker(c["status"], c["kind"])} <b>{plain_md(c["name"])}</b>: '
-                      f'{esc(c["label"])}</span></a></li>'))
-    for e in evs:
-        sec, sig = e["section"], int(e["significance"] or 0)
-        pane, title = where[sec]
-        items.append((e["known_at"], 1,
-                      f'<li class="si sig{sig} x-{esc(pane)}"><a href="{esc(ev_href(sec, e["id"]))}">'
-                      f'<span class="sm">{icon(sec)} {esc(title)} · {esc(e["kind"])} · '
-                      f'<span title="significance {sig}/3">{"●" * sig}{"○" * (3 - sig)}</span>'
-                      f'{" · legacy" if e["verification_status"] == "legacy" else ""}</span>'
-                      f'<span class="cl">{esc(e["claim"])}</span></a></li>'))
-    items.sort(key=lambda x: (x[0], -x[1]), reverse=True)
-    out, day = [], None
-    for d, _, li in items:
-        if d != day:
-            if day is not None:
-                out.append("</ul></li>")
-            day = d
-            out.append(f'<li class="dg"><div class="dh">{esc(fmt_date(d))} <span class="mute">{_ago(d, as_of)}'
-                       f'</span></div><ul>')
-        out.append(li)
-    out.append("</ul></li>")
-    return ('<aside class="stream"><div class="sh"><h3>Latest news</h3>'
-            '<span class="mute small">newest first, by publication date</span></div>'
-            '<div class="sf"><label title="significance 3/3, and status changes"><input type="checkbox" id="f-major"> major only</label>'
-            '<label class="here"><input type="checkbox" id="f-here"> this endeavor only</label></div>'
-            f'<ul class="days">{"".join(out)}</ul>'
-            + (f'<p class="mute small">The {len(evs)} most recently published events and the status changes since '
-               f'{esc(since)}. Older: each endeavor\'s event lists.</p>' if since else
-               f'<p class="mute small">All {len(evs)} events and all status changes.</p>') + "</aside>")
+    items = [{"day": c["day"], "sec": c["section"], "sig": None, "change": c}
+             for c in status_changes(db, since) if c["section"] in where and c["prev"]]
+    items += [{"day": e["known_at"], "sec": e["section"], "sig": int(e["significance"] or 0), "event": e} for e in evs]
+    return sorted(items, key=lambda i: (i["day"], i["sig"] is None), reverse=True), since
 
 
-def selection_css(panes: list[str], tracks: list[str]) -> str:
-    """Per-pane rules for the pure-CSS pane switching (:target): highlight the nav item,
-    dim (or, on request, hide) other endeavors' news; tracks = sections inside a pane."""
+def news_text(i: dict, anchors: set[str], limit: int = 120) -> tuple[str, str]:
+    """(link, HTML text) of a news item."""
+    if e := i.get("event"):
+        return ev_href(i["sec"], e["id"]), esc(headline(e["claim"], limit)) + exception_badge(e["verification_status"])
+    c = i["change"]
+    a = f't-{i["sec"]}-{c["target"].replace(":", "-")}'
+    word, why = verdict(c["label"])
+    return "#" + (a if a in anchors else i["sec"]), f'<b>{plain_md(c["name"])}</b> is now “{esc(word)}”{": " + esc(why) if why else ""}'
+
+
+def latest_news(db, where: dict, anchors: set[str]) -> str:
+    """The home page's news: the newest major event of each section, HOME_NEWS at most."""
+    evs = sorted((e for sec in where for e in db.execute(
+        "SELECT * FROM current_events WHERE section=? AND significance=3 "
+        "ORDER BY known_at DESC, date_end DESC, id DESC LIMIT 1", (sec,))), key=lambda e: e["known_at"], reverse=True)
     out = []
-    for s in panes:
-        on = f"body:has(#{s}:target,#{s} :target)"
-        out.append(f'{on} .nv[href="#{s}"]{{background:var(--sel);border-color:var(--acc)}}'
-                   f"{on} .si:not(.x-{s}){{opacity:.55}}"
-                   f"{on} .stream:has(#f-here:checked) .si:not(.x-{s}),"
-                   f"{on} .stream:has(#f-here:checked) .dg:not(:has(.x-{s})),"
-                   f"{on} .stream:has(#f-here:checked):has(#f-major:checked) .dg:not(:has(.x-{s}:is(.sig3,.chg)))"
-                   "{display:none}")
-    out += [f'body:has(#{s}:target,#{s} :target) .nv[href="#{s}"]{{background:var(--sel)}}' for s in tracks]
-    return "@supports selector(:has(a)){" + "".join(out) + "}"
+    for e in evs[:HOME_NEWS]:
+        href, text = news_text({"sec": e["section"], "event": e}, anchors, 100)
+        d = D(e["known_at"])
+        out.append(f'<li><a class="ln" href="{esc(href)}"><span>{d.day} {MON[d.month - 1]}</span><span>{text}</span></a></li>')
+    return "".join(out)
+
+
+def stream_html(items: list[dict], since: str, where: dict, anchors: set[str]) -> str:
+    """The news view: major events and status changes by day; a checkbox adds the smaller news."""
+    if not items:
+        return '<div class="pane stream" id="news"><h1>News</h1><p class="mute">No events yet.</p></div>'
+    out = []
+    for day, group in itertools.groupby(items, key=lambda i: i["day"]):
+        lis = []
+        for i in group:
+            href, text = news_text(i, anchors)
+            cls = "chg" if i["sig"] is None else f'sig{i["sig"]}'
+            lis.append(f'<li class="si {cls}"><a href="{esc(href)}"><span class="sm">{esc(where[i["sec"]][1])}</span>'
+                       f'<span>{text}</span></a></li>')
+        out.append(f'<li class="dg"><h3>{esc(fmt_date(day))}</h3><ul>{"".join(lis)}</ul></li>')
+    older = " · ".join(f'<a href="{esc(log_page(s))}">{esc(t)}</a>' for s, (_, t) in where.items()
+                       if any(i["sec"] == s and i.get("event") for i in items))
+    return ('<div class="pane stream" id="news"><h1>News</h1>'
+            '<div class="sf"><label><input type="checkbox" id="f-all">Include smaller news</label></div>'
+            f'<ul>{"".join(out)}</ul>'
+            + (f'<p class="mute small" style="margin-top:24px">Everything since {esc(fmt_date(since))}. All events: {older}</p>'
+               if since and older else "") + "</div>")
+
+
+def selection_css(keys: list[str]) -> str:
+    """The top bar marks the current view (pure CSS, :target)."""
+    on = ",".join(f'body:has(#{k}:target,#{k} :target) .top a[href="#{k}"]' for k in keys)
+    return "@supports selector(:has(a)){" + on + "{color:var(--ink);border-color:var(--acc)}}"
+
+
+def about_html(fw: dict, stats: str, gaps: str, periods: str, live: bool) -> str:
+    """The About view: why the site exists, how to read it, the data behind it."""
+    key = "".join(f"<dt>{dot(st)}{esc(w)}</dt><dd>{esc(d)}</dd>" for st, w, d in (
+        ("green", "On track", "a KPI moves at the pace its goal needs, or faster; a milestone is expected within 5 years, along a path with evidence behind it"),
+        ("yellow", "Behind pace, Progressing", "a KPI moves, but too slowly; a milestone is expected within 10 years"),
+        ("red", "Stalled, Regressing, Distant", "a KPI stalls or moves the wrong way; a milestone is further off than that"),
+        ("achieved", "Achieved", "a milestone has been met"),
+        ("unknown", "Unassessed", "too little evidence to judge")))
+    mom = "".join(f"<dt>{momentum(st, text=w)}</dt><dd>{esc(d)}</dd>" for st, w, d in (
+        ("green", "Advancing", "a real step forward"), ("yellow", "Inching", "only small steps"),
+        ("red", "Stalled, Setback", "no real headway, or setbacks outweigh it")))
+    return (f'<div class="pane" id="about"><h1>About</h1><div class="prose">{md_block(fw["manifesto"])}</div>'
+            '<div class="hd"><h2>How to read it</h2></div><div class="prose">'
+            "<p>Each endeavor has a <b>KPI</b>, the number we watch (Robots and Automation has two); <b>milestones</b>, "
+            "events that anyone could check; and <b>open challenges</b>, the problems in the way. A KPI is judged by its "
+            "pace, not its level: a good number that has stopped improving counts as stalled.</p>"
+            "<p>AI agents gather the news, check it against its sources, and make the judgments and forecasts by a "
+            '<a href="https://github.com/pasky/grand-endeavors/blob/main/gather/RUBRIC.md">written rubric</a>.</p>'
+            f'<dl class="key">{key}</dl>'
+            "<p>A milestone's year is our median forecast: we think it as likely to come earlier as later. "
+            "Its bar spans the years we give an 80% chance. Where even the median lies beyond 2100, we give the chance "
+            "that it happens by then.</p><p>A challenge is judged by what happened in the last 12 months, "
+            f'not by how close it is to being solved.</p><dl class="key">{mom}</dl>'
+            "<p>Every event links to its sources and has been checked against them. The exception is marked "
+            f'{badge("legacy")}: entries from our 2025 pilot report that we have not checked yet.</p></div>'
+            f'<div class="hd"><h2>Data</h2></div><div class="prose">{stats}'
+            '<p><a href="https://github.com/pasky/grand-endeavors-data">Source data</a> · '
+            '<a href="https://github.com/pasky/grand-endeavors">Code and definitions</a>'
+            + (' · <a href="ledger.sqlite">SQLite database</a>' if live else "") + f"</p>{periods}</div>{gaps}</div>")
 
 
 def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: str | None,
                     covered: set[str] | None, note: str, periods: list[str]) -> str:
+    """The front page: home (scoreboard, next milestones, latest news), one view per endeavor,
+    News and About; one view shows at a time (:target)."""
     secs = {r["section"]: r for r in db.execute("SELECT * FROM sections ORDER BY ord")}
     one = lambda q: db.execute(q).fetchone()[0]
-    n_ev, n_leg = one("SELECT COUNT(*) FROM current_events"), \
-        one("SELECT COUNT(*) FROM current_events WHERE verification_status='legacy'")
-    n_sup = one("SELECT COUNT(*) FROM events WHERE NOT effective")
-    n_obs = one("SELECT COUNT(*) FROM current_obs")
-    gaps = db.execute("SELECT g.*, m.definition FROM gaps g JOIN metrics m USING (section, metric)").fetchall()
     cov = lambda s: covered is None or s in covered
-    # endeavors: a section, or a group of sections shown as ONE endeavor (Robots and Automation:
-    # Software + Hardware); a supplemental group's sections are endeavors of their own, listed apart
-    panes, nav, cards, supp_nav, supp_cards = [], [], [], [], []
-    where: dict[str, tuple[str, str]] = {}
-    pane_ids, track_ids = [], []
+    panes, rows, also, nav, main_secs = [], [], [], [], []
+    where: dict[str, tuple[str, str]] = {}  # section -> (its view, its title)
+    keys: list[str] = []
     for e in fw["endeavors"]:
-        if "sections" in e and not e.get("supplemental"):
-            gid = slug(e["title"])
-            tracks = [(fs["id"], fs["title"], glance(db, fs["id"], as_of, sequential(fs)), secs[fs["id"]]["kpi"], fs)
-                      for fs in e["sections"] if fs["id"] in secs]
+        if "sections" in e and not e.get("supplemental"):  # sections shown as ONE endeavor (AI + Robots)
+            key = slug(e["title"])
+            tracks = [fs for fs in e["sections"] if fs["id"] in secs]
             if not tracks:
                 continue
-            m = merged([t[2] for t in tracks])
-            nav.append(nav_group(db, gid, e["title"],
-                                 [(s, t, g, cov(s), bool(k)) for s, t, g, k, _ in tracks], as_of))
-            cards.append(group_card(db, gid, e["title"], [(s, t, g, k, None) for s, t, g, k, _ in tracks], as_of))
-            jump = " · ".join(f'<a href="#{esc(s)}">{icon(s)} {esc(t)}</a>' for s, t, *_ in tracks)
-            panes.append(f'<div class="pane" id="{esc(gid)}"><h2>{icon(gid)} {esc(e["title"])}</h2>'
-                         f'{strip(m, as_of)}{md_block(e.get("intro"))}<div class="jump">{jump}</div>'
-                         + "".join(section_html(db, secs[s], fs, covered=cov(s), track=True, head=strip(g, as_of))
-                                   for s, _, g, _, fs in tracks) + "</div>")
-            pane_ids.append(gid)
-            for s, t, *_ in tracks:
-                where[s] = (gid, f"{e['title']} · {t}")
-                track_ids.append(s)
+            panes.append(f'<div class="pane" id="{esc(key)}"><h1>{icon(key)} {esc(e["title"])}</h1>{lead(key)}'
+                         + (fold("Why it matters", md_block(e["intro"])) if e.get("intro") else "")
+                         + "".join(section_html(db, secs[fs["id"]], fs, covered=cov(fs["id"]), track=True) for fs in tracks)
+                         + "</div>")
+            rows.append(board_row(db, key, e["title"], [fs["id"] for fs in tracks]))
+            where.update({fs["id"]: (key, fs["title"]) for fs in tracks})
+            main_secs += tracks
+            nav.append((key, copy(key, "nav", e["title"])))
             continue
-        supp = e.get("supplemental")
         for fs in (e["sections"] if "sections" in e else [e]):
             sec = fs["id"]
             if sec not in secs:
                 continue
-            g = glance(db, sec, as_of, sequential(fs))
-            (supp_nav if supp else nav).append(nav_item(db, sec, fs["title"], g, cov(sec), bool(secs[sec]["kpi"]), as_of))
-            (supp_cards if supp else cards).append(card(db, sec, fs["title"], secs[sec]["kpi"], g, as_of))
-            panes.append(section_html(db, secs[sec], fs, covered=cov(sec), crumb=e["title"] if supp else "",
-                                      head=strip(g, as_of)))
-            pane_ids.append(sec)
+            panes.append(section_html(db, secs[sec], fs, covered=cov(sec)))
             where[sec] = (sec, fs["title"])
+            keys.append(sec)
+            if e.get("supplemental"):
+                also.append(f'<a href="#{esc(sec)}"><b>{icon(sec)} {esc(fs["title"])}</b>'
+                            f'<span class="mute">{esc(copy(sec, "question"))}</span></a>')
+            else:
+                rows.append(board_row(db, sec, fs["title"], [sec]))
+                main_secs.append(fs)
+                nav.append((sec, copy(sec, "nav", fs["title"])))
     anchors = set(re.findall(r' id="(t-[^"]+)"', "".join(panes)))
-    # a gap of a section without a pane (a period's frozen framework may lack it) is listed, unlinked
+    items, since = news_items(db, where)
+
+    title = fw["title"] + (f" — {period}" if period else "")
+    ahead, news = next_milestones(db, main_secs), latest_news(db, where, anchors)
+    home = (f'<div class="pane" id="intro"><div class="hero"><h1>{esc(copy("home", "title", title))}</h1>'
+            f'<span class="mute">{esc(fmt_date(as_of))}</span></div>'
+            f'<p class="lead">{esc(copy("home", "lead", plain_text(fw["tagline"])))}</p>'
+            f'<div class="board">{"".join(rows)}</div><div class="two">'
+            + (f'<div><div class="hd"><h2>Next milestones</h2><span class="mute">our forecast</span></div><ul>{ahead}</ul></div>' if ahead else "")
+            + (f'<div><div class="hd"><h2>Latest news</h2><a href="#news">All news</a></div><ul>{news}</ul></div>' if news else "")
+            + "</div>" + (f'<div class="hd"><h2>Also watching</h2><span class="mute">outside the five endeavors</span></div><div class="also">{"".join(also)}</div>' if also else "")
+            + "</div>")
+
+    # a gap of a section without a view (a period's frozen framework may lack it) is listed, unlinked
+    gaps = db.execute("SELECT g.*, m.definition FROM gaps g JOIN metrics m USING (section, metric)").fetchall()
+
     def gap(g) -> str:
         sec = g["section"]
         name = esc(secs[sec]["title"])
         return (f'<li>{f"""<a href="#{esc(sec)}">{name}</a>""" if sec in where else name}: '
                 f'<span title="{esc(g["metric"])}">{esc(metric_label(sec, g["metric"], g["definition"]))}</span>'
-                f'{" (a KPI metric)" if g["required"] else ""} — <span class="gap">{esc(g["gap"])}</span></li>')
-    gap_li = "".join(gap(g) for g in gaps)
-    title = fw["title"] + (f" — {period}" if period else "")
-    if period:
-        when = (f'<div class="banner">Period page <b>{esc(period)}</b>: the ledger as of the period\'s cutoff '
-                f'<b>{esc(as_of)}</b>, frozen. <a href="../">→ live dashboard</a></div>')
-    else:
-        when = ""
-    stats = (f'<div class="mute small">{events_n(n_ev)}'
+                f'{" (a KPI metric)" if g["required"] else ""}, {esc(g["gap"])}</li>')
+    gap_html = fold(f"Data gaps: {len(gaps)}", f'<ul class="md">{"".join(map(gap, gaps))}</ul>') if gaps else ""
+    n_leg = one("SELECT COUNT(*) FROM current_events WHERE verification_status='legacy'")
+    n_sup = one("SELECT COUNT(*) FROM events WHERE NOT effective")
+    stats = (f'<p>{events_n(one("SELECT COUNT(*) FROM current_events"))}'
              + (f" ({n_leg} from the 2025 pilot report, not yet checked)" if n_leg else "")
-             + f" and {n_obs} data points."
-             + (f" Not shown: {events_n(n_sup, 'earlier ')} since corrected or replaced." if n_sup else "")
-             + "</div>")
+             + f' and {one("SELECT COUNT(*) FROM current_obs")} data points.'
+             + (f" Not shown: {events_n(n_sup, 'earlier ')} since corrected or replaced." if n_sup else "") + "</p>")
     per = ("<p>Earlier periods: " + " · ".join(f'<a href="{esc(p)}/">{esc(p)}</a>' for p in periods) + "</p>"
            if periods else "")
-    intro = (f'<div class="pane" id="intro"><div class="hero"><h1>{esc(title)}</h1>'
-             f'<div class="tagline">{md_inline(fw["tagline"])}</div>'
-             f'<div class="asof">As of <b>{esc(as_of)}</b></div></div>'
-             f'<div class="manifesto">{md_block(fw["manifesto"])}</div>{legend_html()}'
-             f'<h3>At a glance</h3><div class="cards">{"".join(cards)}</div>'
-             + (f'<h3>Supplemental</h3><div class="cards">{"".join(supp_cards)}</div>' if supp_cards else "")
-             + "</div>")
-    side = (f'<nav class="side"><a class="brand" href="#intro"><b>{esc(fw["title"])}</b>'
-            f'<span class="mute small">{"period " + esc(period) + ", " if period else ""}as of {esc(as_of)}</span></a>'
-            f'<a class="nv ov" href="#intro"><span class="nt">'
-            f'<span class="nn">Introduction &amp; overview</span></span></a>{"".join(nav)}'
-            + (f'<div class="ng">Supplemental</div>{"".join(supp_nav)}' if supp_nav else "")
-            + '<div class="nleg small mute">' + "".join(f"<span>{dot(st)}{w}</span>" for st, w in (
-                ("green", "on track"), ("yellow", "behind pace"), ("red", "off track"), ("achieved", "achieved"),
-                ("unknown", "unassessed"), (None, "not yet assessed")))
-            + "<p>Latest news: "
-            + "".join(f'<span class="rc {c}">{t}</span> ' for c, t in (("r-hot", "≤ 1 week"), ("r-warm", "≤ 1 month"),
-                                                                     ("r-cold", "older")))
-            + "</p></div></nav>")
+    nav_ids = [k for k, _ in nav] + ["news", "about"]
+    bar = (f'<header class="top"><nav><a class="brand" href="#intro">{esc(fw["title"])}</a>'
+           + "".join(f'<a href="#{esc(k)}">{esc(t)}</a>' for k, t in nav)
+           + '<span class="sep"></span><a href="#news">News</a><a href="#about">About</a></nav></header>')
+    banner = (f'<div class="note">Period page <b>{esc(period)}</b>: the ledger as of the period\'s cutoff '
+              f'<b>{esc(as_of)}</b>, frozen. <a href="../">→ live dashboard</a></div>' if period else "")
     return (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
-            f"<title>{esc(title)} (as of {esc(as_of)})</title><style>{CSS}{selection_css(pane_ids, track_ids)}</style>"
-            f"</head><body>{side}<main>{when}"
-            f'{f"<div class=note>{md_inline(note)}</div>" if note else ""}'
-            + intro + "".join(panes)
-            + '<footer>' + stats
-            + (f"<details><summary>Data gaps ({len(gaps)})</summary><ul>{gap_li}</ul></details>" if gaps else "")
-            + per
-            + '<p class="mute small"><a href="https://github.com/pasky/grand-endeavors-data">Source data</a> · '
-              '<a href="https://github.com/pasky/grand-endeavors">code and definitions</a>'
-            + ('' if period else ' · <a href="ledger.sqlite">SQLite database</a> (browsable with Datasette)')
-            + "</p></footer></main>"
-            + stream_html(db, as_of, where, anchors) + "</body></html>\n")
+            f"<title>{esc(title)} (as of {esc(as_of)})</title><style>{CSS}{selection_css(nav_ids)}</style>"
+            f"</head><body>{banner}"
+            f'{f"<div class=note>{md_inline(note)}</div>" if note else ""}{bar}<main>{home}{"".join(panes)}'
+            f"{stream_html(items, since, where, anchors)}{about_html(fw, stats, gap_html, per, not period)}</main>"
+            f"<footer>As of {esc(fmt_date(as_of))}</footer></body></html>\n")
 
 
 # --- pages: live, period, site ------------------------------------------------------------

@@ -35,6 +35,16 @@ If it only shows that we could build it, or describes our pipeline, cut it.
   decoration.
 - **"(s)" plurals.** "46 event(s)" reads like a template. Use `events_n()`.
 
+- **Everything at once.** The home page repeated the same facts in a sidebar, in cards and in a news
+  column (about 950 words on the first screen), and KPI definitions stood where a label belongs. The first
+  screen of any view now has about 100 to 250 words. Before adding to it, find the depth level the
+  material belongs to (EXPLORER.md "Depth levels").
+- **Cards for things that compare.** Cards of unequal height put the same fact at a different
+  spot in each. Things of one kind are rows on a shared grid.
+- **Placeholders for missing data.** "no KPI data yet" as a value. Say what is true in the reader's terms
+  ("No product independently tested yet", site-copy.yaml `no_value`) or leave the slot out.
+- **The same thing drawn twice**, e.g. a milestone in a chart and again as a card below it.
+
 ## Watch for these in new work
 
 - Marketing verbs and formulas: elevate, unlock, seamless, empower, "not just X —
@@ -52,6 +62,6 @@ If it only shows that we could build it, or describes our pipeline, cut it.
 
 - The endeavor emoji icons (🤖💻🦾🚀⚡🧬🌍🔭🤝) identify the endeavor, e.g. in the
   news stream. The challenge-momentum glyphs (🐇🐢🧱) encode a status.
-- Small uppercase section headings (`h3`, "At a glance", "Latest news", the pane
-  crumb). They are section headings, not decorative eyebrows.
-- The overview card grid and the bordered tiles, milestone cards and stream items.
+- The status marks are a shape and a colour (check, dash, cross), next to their word. Colour alone never
+  carries a status.
+- Boxes only for metric tiles; everything else is separated by rules and space.
