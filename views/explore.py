@@ -1642,7 +1642,7 @@ def news_items(db: sqlite3.Connection, where: dict[str, str]) -> tuple[list[dict
     items = [{"day": c["day"], "sec": c["section"], "sig": None, "change": c}
              for c in status_changes(db, since) if c["section"] in where and c["prev"]]
     items += [{"day": e["known_at"], "sec": e["section"], "sig": int(e["significance"] or 0), "event": e} for e in evs]
-    return sorted(items, key=lambda i: (i["day"], i["sig"] is None), reverse=True), since
+    return sorted(items, key=lambda i: (i["day"], i["sig"] or 0), reverse=True), since  # a day: major first, status changes last
 
 
 def news_text(i: dict, anchors: set[str], limit: int = 120) -> tuple[str, str]:
