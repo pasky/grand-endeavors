@@ -28,8 +28,9 @@ def _value(tok: str) -> tuple[Decimal, int] | None:
     return None
 
 
-def numbers_ok(text: str, record: dict) -> list[str]:
-    """The number tokens of `text` that the record neither contains nor rounds to."""
+def numbers_ok(text: str, record: dict, shares: bool = True) -> list[str]:
+    """The number tokens of `text` that the record neither contains nor rounds to. shares: "96%" may
+    state a share 0.96 of the record."""
     toks = set(NUM_RE.findall(json.dumps(record, ensure_ascii=False)))
     have = [v for v in map(_value, toks) if v]
     bad = []
@@ -41,7 +42,7 @@ def numbers_ok(text: str, record: dict) -> list[str]:
             continue
         v = _value(tok)
         # the same value ("1,673" = 1673), or a rounding of it; "96%" may state a share 0.96 (p_achieved)
-        if not (v and any(near(x, d, v) or m.group(1) and 0 < x <= 1 and near(100 * x, d - 2, v)
+        if not (v and any(near(x, d, v) or shares and m.group(1) and 0 < x <= 1 and near(100 * x, d - 2, v)
                           for x, d in have)):
             bad.append(tok)
     return bad

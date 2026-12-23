@@ -280,6 +280,7 @@ def main():
     hp = lambda h: ledger.headline_problems({"claim": "Output rose 7.94% to 1,673 t in 2025.", "date": "2025", "headline": h})
     case("headline: one short line, no number the event does not state (rounding is fine)",
          hp("Output rises 8% to 1,673 tonnes") == [] and has(hp("Output rises 9% in a year"), "9") and has(hp("Output rises fast."), "full stop")
+         and has(hp("Output rises 794% in a year"), "794") and has(hp("A share\u2028of 7.9%"), "one line")
          and has(hp("x " * 60), "one line") and has(hp("Output rises " + "very " * 20 + "fast"), "longer than") and has(hp("Up"), "3 words"))
     ep = ledger.path("events", "climate")
     before = open(ep).read().splitlines()
@@ -295,13 +296,23 @@ def main():
         case("set_headlines: all or nothing", False)
     except ValueError:
         case("set_headlines: all or nothing", open(ep).read().splitlines() == after)
+    orig = ev("2026-06-12-replay", "2026-06-12", "A claim merged once and then given a headline in place.")
+    write_jsonl(st, [orig]); ledger.merge("climate", [st])
+    ledger.set_headlines("climate", {orig["id"]: "A claim gets its headline"})
+    errs, stats = ledger.merge("climate", [st])
+    case("replaying a staged event whose headline was filled since is a no-op", errs == [] and stats["events_replayed"] == 1)
+    case("set_headlines(replace=False) leaves an existing headline",
+         ledger.set_headlines("climate", {orig["id"]: "Another line for it"}, replace=False) == 0)
     write_jsonl(ep, [json.loads(x) for x in before])
     unv = ev("2026-06-09-unv", "2026-06-09", "A claim that the verifier never looked at at all.", status="unverified")
     write_jsonl(st, [unv])
     case("lint --final rejects leftover unverified records", has(ledger.lint("climate", [st], final=True), "still unverified"))
-    fresh = ev("2026-06-10-fresh", "2026-06-10", "A new staged claim linted next to existing legacy records.", status="unverified")
+    fresh = ev("2026-06-10-fresh", "2026-06-10", "A new staged claim linted next to existing legacy records.",
+               status="unverified") | {"collector": "gather:climate/x@t"}
     write_jsonl(st, [fresh])
     case("intake must write a headline", has(ledger.lint("climate", [st]), "missing 'headline'"))
+    write_jsonl(st, [fresh | {"verification": {"status": "verified", "by": "t", "at": "2026-09-28"}}])
+    case("a verifier cannot drop the headline", has(ledger.lint("climate", [st], final=True), "missing 'headline'"))
     write_jsonl(st, [fresh | {"headline": "A new claim is staged"}])
     case("lint passes staged records alongside existing legacy records (no status false positives)",
          ledger.lint("climate", [st]) == [])

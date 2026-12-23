@@ -412,9 +412,6 @@ def check_event(e: dict, section: str, topics: set[str], staged: bool = False) -
         errs += check_deployment(at, e["deployment"])
     if "headline" in e:
         errs += [f"{at}: headline {x}" for x in headline_problems(e)]
-    elif staged and isinstance(e["verification"], dict) and e["verification"].get("status") == "unverified" \
-            and not e.get("withdrawn"):   # new intake; older records may lack one (gather/headlines.py fills them)
-        errs.append(f"{at}: missing 'headline' (DESIGN.md §3)")
     if not EVENT_ID_RE.match(str(e["id"])):
         errs.append(f"{at}: id must be YYYY-MM-DD-slug")
     if not _valid_date(e["date"]):
@@ -479,23 +476,25 @@ def headline_problems(e: dict) -> list[str]:
     text, at most HEADLINE_MAX characters, and no number the event does not state (rounding is fine)."""
     import textcheck
     h = e["headline"]
-    if not isinstance(h, str) or h != h.strip() or "\n" in h or len(h.split()) < 3:
+    if not isinstance(h, str) or h != h.strip() or len(h.splitlines()) != 1 or len(h.split()) < 3:
         return ["must be one line of at least 3 words"]
     out = [f"longer than {HEADLINE_MAX} characters ({len(h)})"] if len(h) > HEADLINE_MAX else []
     if h.endswith("."):
         out.append("ends with a full stop")
-    if bad := textcheck.numbers_ok(h, {k: e[k] for k in ("claim", "date", "sources") if k in e}):
+    if bad := textcheck.numbers_ok(h, {"claim": e["claim"], "year": str(e["date"])[:4]}, shares=False):
         out.append("states number(s) the event does not: " + ", ".join(bad))
     return out
 
 
-def set_headlines(section: str, new: dict[str, str]) -> int:
+def set_headlines(section: str, new: dict[str, str], replace: bool = True) -> int:
     """Set events' headlines in place (DESIGN.md §3: wording that does not change a claim is
     bookkeeping). All or nothing: any invalid headline or unknown id raises ValueError. Lines of other events keep
-    their bytes. Returns the number of events changed."""
+    their bytes. replace: False = leave an event that has one by now (written since the caller looked).
+    Returns the number of events changed."""
     p, left, n = path("events", section), dict(new), 0
     with _Lock(section):
-        lines = open(p, encoding="utf-8").read().splitlines(keepends=True)
+        with open(p, encoding="utf-8", newline="") as f:
+            lines = f.read().split("\n")   # (not splitlines: a claim may hold U+2028)
         for i, ln in enumerate(lines):
             e = json.loads(ln) if ln.strip() else {}
             if e.get("id") not in left:
@@ -503,7 +502,7 @@ def set_headlines(section: str, new: dict[str, str]) -> int:
             h = left.pop(e["id"])
             if bad := headline_problems(e | {"headline": h}):
                 raise ValueError(f"event {e['id']}: headline {'; '.join(bad)}")
-            if e.get("headline") == h:
+            if e.get("headline") == h or "headline" in e and not replace:
                 continue
             out = {}
             for k, v in e.items():   # right after the claim
@@ -511,14 +510,14 @@ def set_headlines(section: str, new: dict[str, str]) -> int:
                     out[k] = v
                 if k == "claim":
                     out["headline"] = h
-            lines[i] = json.dumps(out, ensure_ascii=False) + "\n"
+            lines[i] = json.dumps(out, ensure_ascii=False)
             n += 1
         if left:
             raise ValueError(f"unknown event(s) in {section}: {', '.join(sorted(left))}")
         if n:
             tmp = f"{p}.tmp-{os.getpid()}"
             with open(tmp, "w", encoding="utf-8", newline="") as f:
-                f.write("".join(lines))
+                f.write("\n".join(lines))
             os.replace(tmp, p)
     return n
 
@@ -1762,12 +1761,16 @@ def prepare(section: str, ev_files=(), obs_files=(), ass_files=(), allow_legacy:
             staged_ids[eid] = e
             if status in admit_statuses:
                 if eid in by_id:
-                    if _same(e, by_id[eid]):
+                    # (a headline may have been filled or reworded in the ledger since: not a conflict)
+                    if _same(e | {"headline": None}, by_id[eid] | {"headline": None}):
                         st["events_replayed"] += 1
                     else:
                         errs.append(f"event {eid}: id already in the ledger with different content "
                                     f"(to correct it or add a source, stage a NEW record with \"supersedes\": [\"{eid}\"])")
                     continue
+                # older records may lack one (gather/headlines.py fills them), new intake may not
+                if str(e["collector"]).startswith("gather:") and "headline" not in e and not e.get("withdrawn"):
+                    errs.append(f"event {eid}: missing 'headline' (DESIGN.md §3)")
                 plan["events"].append(e)
                 st["events_in"] += 1
             elif status == "rejected" or (status == "unverified" and not lint_mode):

@@ -599,11 +599,11 @@ def main():
              and [c["day"] for c in explore.status_changes(db, "2026-09-02")
                   if c["target"] == "milestone:the-balance"] == ["2026-09-02"])
         only_kb = explore.news_items(db, {"knowledge-beyond": "K"})
-        case("news: only sections with a view (a frozen framework may lack some)", only_kb == ([], "")
-             and "No events yet" in explore.stream_html([], "", {}, set()))
+        case("news: only sections with a view (a frozen framework may lack some)", only_kb == []
+             and "No events yet" in explore.stream_html([], {}, set()))
         db.execute("DELETE FROM events")
         w = {"climate": "C"}
-        no_ev = explore.stream_html(*explore.news_items(db, w), w, set())
+        no_ev = explore.stream_html(explore.news_items(db, w), w, set())
         case("news: status changes (real ones: the 2 of the 4 with a previous status) shown without any events",
              no_ev.count('class="si chg x-climate"') == 2 and 'href="#climate"' in no_ev and "moves down to" in no_ev)
         css = explore.view_css(["climate"], ["climate"])

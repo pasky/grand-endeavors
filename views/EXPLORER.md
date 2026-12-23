@@ -41,7 +41,7 @@ New material goes to the deepest level whose question it answers.
 | Level | Reader's question | Shows |
 |---|---|---|
 | 1. Home | How are the five endeavors doing? | the scoreboard, the next milestones, the latest major news |
-| 2. Endeavor | Where does this one stand? | the KPI, its verdict and history; a row per milestone and challenge; 5 major events |
+| 2. Endeavor | Where does this one stand? | the KPI, its verdict and history; a row per milestone and challenge; 5 news items |
 | 3. Opened row | What is this and why this status? | the definition and the rationale; for a milestone, the closest anyone has come |
 | 4. Folds in it | How do you know? | exact criteria, how it was judged, every cited event |
 | 5. Event log | What is the source? | the whole claim, source links, corrections and follow-ups |
@@ -81,7 +81,7 @@ is linked to. A browser without `:has()` shows all views one below another.
     sorted soonest first. A phone drops the axis and keeps the year.
   - **Open challenges** (or fusion's Tech Tree): a row each: name and gloss, and the momentum over the
     last 12 months (gather/RUBRIC.md §7) as a pill.
-  - **Latest news**: 5 events (major ones of the last 90 days, topped up with the newest notable ones),
+  - **Latest news**: 5 events (major ones of the last 90 days, topped up with the newest notable ones, then any),
     and the link to the event log.
 - A **supplemental section** without a KPI shows its indicators instead, a row each (`metric_rows`); series that only feed another
   one (`_inputs` in metric-labels.yaml) fold below them.

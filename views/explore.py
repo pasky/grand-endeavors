@@ -826,7 +826,9 @@ def event_li(e: sqlite3.Row, names: dict[str, str], succ: dict[str, str] | None 
                     f'<s class="mute">{about(s)}</s></div>' for s in json.loads(e["supersedes"] or "[]"))
     aid = f' id="ev-{esc(e["section"])}-{esc(e["id"])}"' if anchor else ""
     head = f'<h4>{esc(e["headline"])}</h4>' if e["headline"] else ""
-    when = esc(fmt_partial(e["date"])) + (f' · published {esc(fmt_date(e["known_at"]))}' if e["known_at"] != e["date"] else "")
+    when = esc(fmt_partial(e["date"])) + (
+        f' · {"first seen" if e["published_basis"] == "seen" else "published"} {esc(fmt_date(e["known_at"]))}'
+        if e["known_at"] != e["date"] else "")
     return (f'<li class="ev"{aid}><div class="meta">{when} {kind_badge(e["kind"])}'
             f'{MAJOR if sig == 3 else ""}{exception_badge(e["verification_status"])}</div>{head}'
             f'<p>{esc(e["claim"])}</p><div class="src">{links}</div><div class="src">{chips}</div>{rels}</li>')
@@ -1164,7 +1166,8 @@ def topic_li(db, sec: str, item: dict, m: sqlite3.Row | None, kind: str, succ, n
         head = name + status_word(m)
     elif kind == "milestone":
         big, small = eta_text(m)
-        head = (f'{name}{eta_track(m, item["name"], now)}<span class="ty"><b>{dot(m["status"] if assessed else None)}{esc(big)}</b>'
+        head = (f'{name}{eta_track(m, item["name"], now)}<span class="ty"><b>{dot(m["status"] if assessed else None)}'
+                f'<span class="vh">{esc(word or "Not yet assessed")}, </span>{esc(big)}</b>'
                 f'{f"<small>{esc(small)}</small>" if small else ""}</span>')
     else:
         head = name + (momentum(m["status"], text=word) if assessed else '<span class="mute small">not yet assessed</span>')
@@ -1345,12 +1348,10 @@ def indicators(db, sec: str, inputs: bool = False) -> list[sqlite3.Row]:
     return [t for t in rows if (t["metric"] in METRIC_INPUTS.get(sec, [])) == inputs]
 
 
-def major_events(db, sec: str, by: str = "date_end") -> list[sqlite3.Row]:
-    """A section's significance-3 events, newest first (by: date_end, the event's date, or known_at,
-    its publication)."""
-    order = {"date_end": "date_end DESC, known_at DESC", "known_at": "known_at DESC, date_end DESC"}[by]
-    return db.execute(f"SELECT * FROM current_events WHERE section=? AND significance=3 ORDER BY {order}, id DESC",
-                      (sec,)).fetchall()
+def latest_major(db, sec: str) -> list[sqlite3.Row]:
+    """A section's latest significance-3 event by publication, in a list (empty if none)."""
+    return db.execute("SELECT * FROM current_events WHERE section=? AND significance=3 "
+                      "ORDER BY known_at DESC, date_end DESC, id DESC LIMIT 1", (sec,)).fetchall()
 
 
 def metric_rows(db, ts: list) -> str:
@@ -1441,7 +1442,7 @@ def section_news(db, sec: str) -> str:
                           "WHERE section=?", (sec,)).fetchone()
     if not n:
         return ""
-    since = (D(as_of) - dt.timedelta(days=RECENT_DAYS)).isoformat()
+    since = (D(as_of) - dt.timedelta(days=RECENT_DAYS - 1)).isoformat()
     evs = db.execute("SELECT * FROM current_events WHERE section=? ORDER BY significance = 3 AND known_at >= ? DESC, "
                      "significance >= 2 DESC, known_at DESC, date_end DESC, id DESC LIMIT ?", (sec, since, SECTION_NEWS)).fetchall()
     evs = sorted(evs, key=lambda e: (e["date_end"] or "", e["known_at"], e["id"]), reverse=True)
@@ -1552,7 +1553,7 @@ def write_pages(out_dir: str, pgs: dict[str, str], prune: bool = False) -> list[
 
 
 ICONS = {"robots-software": "💻", "robots-hardware": "🦾", "rockets": "🚀", "fusion": "⚡", "health": "🧬",
-         "climate": "🌍", "exobrain": "🧠", "knowledge-beyond": "🔭", "society-cohesion": "🤝", "robots-and-automation": "🤖"}
+         "climate": "🌍", "exobrain": "🧠", "knowledge-beyond": "🔭", "society-cohesion": "🤝"}
 STREAM_N = 100  # events in the news view (+ the status changes over the same span)
 HOME_NEWS = 5   # the home page's latest news, one per section
 
@@ -1625,10 +1626,10 @@ def status_changes(db: sqlite3.Connection, since: str) -> list[dict]:
     return out
 
 
-def news_items(db: sqlite3.Connection, where: dict[str, str]) -> tuple[list[dict], str]:
+def news_items(db: sqlite3.Connection, where: dict[str, str]) -> list[dict]:
     """The STREAM_N latest events by the date they became known, the real status changes of the same
     span (all of them while there are fewer events) and each section's latest major event,
-    newest first; and that span's start. A first
+    newest first. A first
     assessment is our bookkeeping, not news. where: section -> its title, for the
     sections with a view only (a period's frozen framework may lack some), so every link lands."""
     secs = list(where)
@@ -1637,12 +1638,12 @@ def news_items(db: sqlite3.Connection, where: dict[str, str]) -> tuple[list[dict
                      (*secs, STREAM_N)).fetchall()
     since = evs[-1]["known_at"] if len(evs) == STREAM_N else ""
     have = {(e["section"], e["id"]) for e in evs}
-    major = [e for sec in secs for e in major_events(db, sec, "known_at")[:1]] if since else []
+    major = [e for sec in secs for e in latest_major(db, sec)] if since else []
     evs += [e for e in major if (e["section"], e["id"]) not in have]
     items = [{"day": c["day"], "sec": c["section"], "sig": None, "change": c}
              for c in status_changes(db, since) if c["section"] in where and c["prev"]]
     items += [{"day": e["known_at"], "sec": e["section"], "sig": int(e["significance"] or 0), "event": e} for e in evs]
-    return sorted(items, key=lambda i: (i["day"], i["sig"] or 0), reverse=True), since  # a day: major first, status changes last
+    return sorted(items, key=lambda i: (i["day"], i["sig"] or 0), reverse=True)  # a day: major first, status changes last
 
 
 def news_text(i: dict, anchors: set[str], limit: int = 120) -> tuple[str, str]:
@@ -1662,7 +1663,7 @@ def news_text(i: dict, anchors: set[str], limit: int = 120) -> tuple[str, str]:
 
 def latest_news(db, where: dict, anchors: set[str]) -> str:
     """The home page's news: the newest major event of each section, HOME_NEWS at most."""
-    evs = sorted((e for sec in where for e in major_events(db, sec, "known_at")[:1]),
+    evs = sorted((e for sec in where for e in latest_major(db, sec)),
                  key=lambda e: e["known_at"], reverse=True)
     out = []
     for e in evs[:HOME_NEWS]:
@@ -1673,9 +1674,9 @@ def latest_news(db, where: dict, anchors: set[str]) -> str:
     return "".join(out)
 
 
-def stream_html(items: list[dict], since: str, where: dict[str, str], anchors: set[str]) -> str:
+def stream_html(items: list[dict], where: dict[str, str], anchors: set[str]) -> str:
     """The news view: major events and status changes by day, each with its endeavor and kind; chips
-    filter by endeavor and a checkbox adds the smaller news (pure CSS, stream_css)."""
+    filter by endeavor and a checkbox adds the smaller news (pure CSS, view_css)."""
     if not items:
         return '<div class="pane stream" id="news"><h1>News</h1><p class="mute">No events yet.</p></div>'
     out = []
@@ -1744,7 +1745,7 @@ def about_html(fw: dict, stats: str, gaps: str, periods: str, live: bool) -> str
 
 def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: str | None,
                     covered: set[str] | None, note: str, periods: list[str]) -> str:
-    """The front page: home (scoreboard, next milestones, latest news), one view per endeavor,
+    """The front page: home (scoreboard, next milestones, latest news), one view per section,
     News and About; one view shows at a time (:target)."""
     secs = {r["section"]: r for r in db.execute("SELECT * FROM sections ORDER BY ord")}
     one = lambda q: db.execute(q).fetchone()[0]
@@ -1773,7 +1774,7 @@ def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: st
                 main_secs.append(fs)
                 nav.append((sec, short(sec, fs["title"])))
     anchors = set(re.findall(r' id="(t-[^"]+)"', "".join(panes)))
-    items, since = news_items(db, where)
+    items = news_items(db, where)
 
     title = fw["title"] + (f" — {period}" if period else "")
     ahead, news = next_milestones(db, main_secs), latest_news(db, where, anchors)
@@ -1815,7 +1816,7 @@ def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: st
             f"<title>{esc(title)} (as of {esc(as_of)})</title><style>{CSS}{view_css(nav_ids, list(where))}</style>"
             f'</head><body class="site">{banner}'
             f'{f"<div class=note>{md_inline(note)}</div>" if note else ""}{bar}<main>{home}{"".join(panes)}'
-            f"{stream_html(items, since, where, anchors)}{about_html(fw, stats, gap_html, per, not period)}</main>"
+            f"{stream_html(items, where, anchors)}{about_html(fw, stats, gap_html, per, not period)}</main>"
             f'<footer><span>As of {esc(fmt_date(as_of))}</span><a href="#about">How to read this, sources and data</a></footer>'
             "</body></html>\n")
 
