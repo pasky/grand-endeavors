@@ -12,7 +12,8 @@ If it only shows that we could build it, or describes our pipeline, cut it.
 
 - **Badges on the normal state.** Every event had a green `verified` pill
   (~2,000 of them). A badge marks an *exception* (`legacy`, unverified, overdue,
-  gap), never the default (`exception_badge()`). The same goes for pulsing dots
+  gap), never the default (`exception_badge()`). (A badge that *classifies* is fine: news items name their
+  endeavor and kind, owner 2026-12-23. Colour only for good or bad news.) The same goes for pulsing dots
   and "live"/"synced" labels.
 - **Pipeline vocabulary in reader copy.** Words like "live ledger state",
   "checked at intake / not verified at ingest", "superseded not shown",
@@ -45,6 +46,10 @@ If it only shows that we could build it, or describes our pipeline, cut it.
   ("No product has a qualifying test yet", site-copy.yaml `no_value`) or leave the slot out.
 - **The same thing drawn twice**, e.g. a milestone in a chart and again as a card below it.
 
+- **A slogan as the page title.** The home page asked "Are we on track?" for a day (owner: "to what?"). The
+  title is the site's name, the line under it the tagline.
+- **One part buried under another.** AI and Robots shared a page, Robots 1,700 pixels down.
+
 ## Watch for these in new work
 
 - Marketing verbs and formulas: elevate, unlock, seamless, empower, "not just X —
@@ -64,4 +69,5 @@ If it only shows that we could build it, or describes our pipeline, cut it.
   news stream. The challenge-momentum glyphs (🐇🐢🧱) encode a status.
 - The status marks are a shape and a colour (check, dash, cross), next to their word. Colour alone never
   carries a status.
-- Boxes only for metric tiles; everything else is separated by rules and space.
+- Boxes only for metric tiles inside an explanation; everything else, lists of metrics included, is
+  separated by rules and space.

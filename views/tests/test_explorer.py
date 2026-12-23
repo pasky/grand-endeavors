@@ -90,6 +90,7 @@ EVENTS = [
      "published_basis": "source", "retrieved": "2026-07-03", "kind": "data",
      "topics": ["kpi", "milestone:the-bend"],
      "claim": "Updated data <script>alert(1)</script> show fossil CO2 emissions fell 1% in H1 2026.",
+     "headline": "Updated data <script>alert(1)</script> show emissions down",
      "sources": [{"url": "https://example.org/b?x=1&y=2", "title": "Data \"B\" & more", "primary": True},
                  {"url": "javascript:alert(2)", "title": "bad link", "primary": False}],
      "metrics": [{"metric": "co2-monthly", "obs": "2026-06", "value": "429.25"}],
@@ -342,7 +343,7 @@ def main():
              not any(s in page for s in ("<script", "<link", " src=", "@import")))
         case("dashboard gap markers", all(s in page for s in ("update overdue since 7 Aug 2026", "Not yet assessed", "Data gaps: 2")))
         case("dashboard is self-explanatory: manifesto, intros, definitions, how to read it",
-             all(s in page for s in ("Tracking humanity&#x27;s progress." if not explore.copy("home", "lead") else "Are we on track?",
+             all(s in page for s in ("<h1>Five Grand Endeavors</h1>", "Tracking humanity&#x27;s progress.",
                                      "<p>Science has a communication problem.</p>", "<p>Fixing the past.</p>",
                                      "<p>Global emissions peak &amp; decline.</p>", "<p>Atmospheric CO₂ concentration (ppm)",
                                      "How to read it", "<h2>Milestones</h2>", "<h2>Open challenges</h2>")))
@@ -357,6 +358,9 @@ def main():
                  f"ev-climate-{r[0]}" for r in q_page_db(D("2026-09-28")))
              and len(ids) == len(set(ids)) and log.count("Updated data &lt;script&gt;") >= 2
              and '<li class="ev ref">' in log and 'href="index.html#climate"' in log)
+        case("events in lists: the headline when there is one, else the claim cut; the log has both",
+             "show emissions down</a>" in page and "show emissions down</h4><p>Updated data" in log
+             and "An agency projected that global fossil CO2 emissions peak in 2026</a>" in page)
         case("front page: no event anchors (they live in the event log), events still under each topic",
              ' id="ev-' not in page and page.count("Updated data &lt;script&gt;") >= 2
              and pgs[explore.PAGE] == page and set(pgs) == {"index.html", "events-climate.html"})
@@ -364,25 +368,29 @@ def main():
         case("every event-log link (front page and log) lands on an anchor in the log",
              hrefs and all(f' id="{h}"' in log for h in hrefs))
         case("event log badges: legacy shown, the normal checked state (verified) not",
-             '<span class="badge b-legacy">legacy</span></div><div>An agency' in log and 'badge b-verified' not in page + log)
+             '<span class="badge b-legacy">legacy</span></div><p>An agency' in log and 'badge b-verified' not in page + log)
         case("dashboard escapes attributes", "<b onclick" not in page and '" onmouseover="' not in page
              and "&quot;&gt;&lt;b onclick" in page)
         case("dashboard sparkline", "<svg" in page and "<polyline" in page)
+        tdb = sqlite3.connect(":memory:")
+        explore.build_db(tdb, D("2026-09-28"))
+        tdb.row_factory = sqlite3.Row
+        tiles = "".join(explore.kpi_tile(tdb, t) for t in tdb.execute("SELECT * FROM latest_kpi WHERE section='climate'"))
         case("dashboard tiles: no change vs the previous observation (the series shows it)",
              "vs previous observation" not in page and "not comparable" not in page)
         case("dashboard tiles: monthly like-for-like change vs a year earlier, human periods",
-             '<div class="c" title="Jun 2025: 426.00"><span class="up">\u25b2 +3.25</span> vs Jun 2025</div>' in page
-             and '<span title="published 2026-07-20">Jun 2026</span>' in page and ">obs " not in page
-             and "known 2026" not in page and "required</span>" not in page)
+             '<div class="c" title="Jun 2025: 426.00"><span class="up">\u25b2 +3.25</span> vs Jun 2025</div>' in tiles
+             and '<span title="published 2026-07-20">Jun 2026</span>' in tiles and ">obs " not in tiles
+             and "known 2026" not in tiles and "required</span>" not in tiles)
         case("dashboard tiles: metric label (id + definition as tooltip), else the definition's first clause",
              explore.metric_label("climate", "co2-mlo-monthly") == "CO\u2082 at Mauna Loa, monthly mean (NOAA)"
              and '<div class="m" title="co2-monthly: Monthly mean CO2 at a fixture station for tests">'
-                 'Monthly mean CO2 at a fixture station for tests</div>' in page
+                 'Monthly mean CO2 at a fixture station for tests</div>' in tiles
              and explore.metric_label("x", "m", "Mean of NOAA rates (Jan 1 -> Dec 31); obs = final year")
              == "Mean of NOAA rates" and explore.metric_label("x", "m2") == "m2")
         case("dashboard sparkline names its granularity, labels its time axis",
-             "<title>3 daily values, 2026-01-10 to 2026-04-02" in page
-             and re.search(r'class="ax">Jan 26</text><text [^>]*class="ax" text-anchor="end">Apr 26</text>', page)
+             "<title>3 daily values, 2026-01-10 to 2026-04-02" in tiles
+             and re.search(r'class="ax">Jan 26</text><text [^>]*class="ax" text-anchor="end">Apr 26</text>', tiles)
              is not None)
         case("event log lifecycle link", 'href="events-climate.html#ev-climate-2026-03-01-first-peak-claim"' in log)
         case("dashboard as-of excludes late event", "late announcement" not in page)
@@ -513,8 +521,9 @@ def main():
              re.findall(r'href="#([^"]+)"', top) == ["intro", "climate", "news", "about"] and 'class="also"' in page
              and '<a href="#knowledge-beyond">' in page)
         row = re.search(r'<a class="row" href="#climate">.*?</a>', page, re.S)[0]
+        pos = [row.index(x) for x in ("CO₂ in the air", "<svg", "429.25", "Not yet assessed")]
         case("scoreboard row: what is measured, its series, the value, the verdict",
-             "CO₂ in the air" in row and "<svg" in row and "<b>429.25</b> <small>ppm</small>" in row and "Not yet assessed" in row)
+             pos == sorted(pos) and "<b>429.25</b> <small>ppm</small>" in row)
         # a supplemental section (no KPI, milestones or challenges): its indicators and major events instead
         kb = {"metrics/knowledge-beyond.csv": "metric,unit,cadence,release_lag_days,required_from,retired_after,"
               "definition\nqubits,qubits,annual,,,,Largest logical qubit count\nempty,x,annual,,,,Never observed\n"
@@ -544,20 +553,20 @@ def main():
         kpane = sp[sp.index('id="knowledge-beyond">'):]
         kpane = kpane[:kpane.index("</section>")]
         case("supplemental: indicator tiles (input series folded), then the major events, newest first",
-             kpane.index("<h2>Numbers we follow</h2>") < kpane.index("<b" if "<b" in kpane[:200] else "48")
-             and kpane.index("The 1 series behind") < kpane.index("777")
-             < kpane.index("KB claim 3") < kpane.index("KB claim 1") and "KB claim 2" not in kpane and "KPI" not in kpane)
+             kpane.index("<h2>Numbers we follow</h2>") < kpane.index("<b>48</b>") < kpane.index("The 1 series behind")
+             < kpane.index("777") < kpane.index("KB claim 3") < kpane.index("KB claim 1") and "KPI" not in kpane)
         gdir = os.path.join(root, "grouped")
         write(gdir, "framework.yaml", FRAMEWORK.replace("endeavors:\n", "endeavors:\n"
               "  - title: Robots and Automation\n    intro: Automating labor.\n    sections:\n"
               "      - {id: robots-software, title: Software, kpi: Task horizon}\n"
               "      - {id: robots-hardware, title: Hardware, kpi: Fleet size}\n", 1))
         gp = explore.dashboard(D("2026-09-28"), fw=ledger.framework(gdir))
-        gpane = gp[gp.index('<div class="pane" id="robots-and-automation">'):gp.index('<section class="pane" id="climate">')]
-        grow = re.search(r'<a class="row" href="#robots-and-automation">.*?</a>', gp, re.S)[0]
-        case("layout: a multi-section endeavor is ONE view, top bar item and scoreboard row (a line per section)",
-             "<p>Automating labor.</p>" in gpane and gpane.count('<section class="track" id="robots-') == 2
-             and grow.count('class="rl"') == 2 and 'href="#robots-software"' not in gp)
+        case("layout: the parts of a multi-section endeavor (AI, Robots) each have a view, a top bar item and a scoreboard "
+             "row; tabs join them and the endeavor's own anchor leads to the first",
+             all(f'<section class="pane" id="{x}">' in gp and f'<a class="row" href="#{x}">' in gp for x in ("robots-software", "robots-hardware"))
+             and gp.count("<p>Automating labor.</p>") == 2 and gp.count("<small>Robots and Automation</small>") == 2
+             and re.search(r'id="robots-software"><div class="crumb" id="robots-and-automation" >', gp) is not None
+             and '<a href="#robots-hardware" aria-current=page>Hardware</a>' in gp)
         nocl = explore.dashboard(D("2026-09-28"), fw=ledger.framework(gdir) | {"endeavors": [
             e for e in ledger.framework(gdir)["endeavors"] if e.get("id") != "climate"]})
         case("gaps: by section title + metric name (definition fallback); unlinked without a pane",
@@ -589,14 +598,18 @@ def main():
              ch == [("2026-03-03", None, "red"), ("2026-09-02", "red", "yellow")]
              and [c["day"] for c in explore.status_changes(db, "2026-09-02")
                   if c["target"] == "milestone:the-balance"] == ["2026-09-02"])
-        only_kb = explore.news_items(db, {"knowledge-beyond": ("knowledge-beyond", "K")})
+        only_kb = explore.news_items(db, {"knowledge-beyond": "K"})
         case("news: only sections with a view (a frozen framework may lack some)", only_kb == ([], "")
              and "No events yet" in explore.stream_html([], "", {}, set()))
         db.execute("DELETE FROM events")
-        w = {"climate": ("climate", "C")}
+        w = {"climate": "C"}
         no_ev = explore.stream_html(*explore.news_items(db, w), w, set())
         case("news: status changes (real ones: the 2 of the 4 with a previous status) shown without any events",
-             no_ev.count('class="si chg"') == 2 and 'href="#climate"' in no_ev and "is now \u201c" in no_ev)
+             no_ev.count('class="si chg x-climate"') == 2 and 'href="#climate"' in no_ev and "moves down to" in no_ev)
+        css = explore.view_css(["climate"], ["climate"])
+        case("news: each item names its endeavor and kind; a chip per endeavor filters",
+             '<span class="sb">' in stream and '<span class="kd k-projection">Forecast</span>' in stream
+             and 'id="ft-climate"' in stream and ".stream:has(#ft-climate:checked) .si:not(.x-climate)" in css)
         case("values in readable units: minutes (or hours) from 2 hours on as hours, shorter hours as minutes",
              explore.human_value("1044.78", "min") == ("17.4", "hours")
              and explore.human_value("185.91", "min") == ("3.1", "hours")
@@ -615,7 +628,7 @@ def main():
         case("shown values: thousands separated, a price with its currency in front",
              explore.show_value("1673", "$/kg") == ("$1,673", "/kg") and explore.show_value("2198.4", "PFlop/s") == ("2,198.4", "PFlop/s")
              and explore.show_value("429.18", "ppm") == ("429.18", "ppm"))
-        hl = explore.headline
+        hl = explore.clip_claim
         case("headline: no date; a long one loses its parentheses (not a negation, not a name), cut at a clause or word",
              hl("On 15 December 2026 the FDA approved (after review) a blood test.") == "The FDA approved (after review) a blood test"
              and hl("Acme sells Lp(a)X (a drug) and a test (not reviewed) to clinics", 55) == "Acme sells Lp(a)X and a test (not reviewed) to clinics\u2026"
@@ -669,7 +682,7 @@ def main():
             one = explore.evidence_fold(db, "climate", topic, None, {})
             allcited = explore.evidence_fold(
                 db, "climate", topic, {"assessment_id": "x", "evidence": json.dumps([e["id"] for e in tevs])}, {})
-        claim = lambda e: explore.esc(explore.headline(e["claim"]))
+        claim = lambda e: explore.esc(explore.headline(e))
         case("cap 1: the newest event shown, the rest counted and linked",
              claim(tevs[0]) in one and claim(tevs[1]) not in one
              and f'#{explore.topic_anchor(topic)}">{explore.events_n(len(tevs) - 1, "more ")}' in one)

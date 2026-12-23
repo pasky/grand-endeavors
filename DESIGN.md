@@ -121,6 +121,7 @@ id, or when its notes state no pre-anchor p50. Metaculus needs an API token
 | `kind` | `achievement` `announcement` `projection` `setback` `data` `analysis` `policy` `retraction` |
 | `topics` | ≥1 of `kpi`, `milestone:<slug>`, `challenge:<slug>`, `beyond` (slugs from framework.yaml: stable ids, kept across renames) |
 | `claim` | one self-contained factual sentence with numbers AND their metric scope |
+| `headline` | the claim in one plain line for lists, at most 100 characters: what happened, for a reader outside the field, with the claim's certainty (claims, plans, projects) and no number the event does not state (checked). Required at intake; `gather/headlines.py` fills records that predate it (2026-12). Display wording, so it is bookkeeping: edited in place |
 | `sources` | `[{url, title, primary}]`, deep links, at least one; primary sources preferred |
 | `metrics` | optional `[{metric, obs, value}]` links to registered observations |
 | `deployment` | optional deployment case `{maker, platform, customer, job, status, form?, site?, robots?, autonomy?}`, status `working` `ended` `disputed`; staged only where a registered metric's definition counts such cases (robots-hardware `gp-deployments`, whose definition holds the counting rules). `ledger.deployment_roster` derives the cases (one per maker/customer pair; `ended`/`disputed` stop it counting, later reports are kept as its updates, never overwriting the work) for the section's collector and the dashboard's case table |

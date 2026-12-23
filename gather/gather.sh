@@ -164,7 +164,9 @@ $ROOT, aborts the run):
    today), retrieved ("$TODAY"), kind (achievement|announcement|projection|setback|
    data|analysis|policy|retraction), topics (valid tags: \`uv run $ROOT/core/ledger.py topics $SECTION\`;
    include "$topic"), claim (ONE self-contained sentence, numbers WITH their exact
-   metric scope; distinguish achieved vs announced vs projected), sources
+   metric scope; distinguish achieved vs announced vs projected), headline (the
+   claim in one plain line, at most 100 characters, no final full stop: rules in
+   $ROOT/gather/HEADLINES.md), sources
    [{url,title,primary}], significance (1 minor, 2 notable, 3 major; skip trivia),
    optional metrics [{metric,obs,value}], optional relates, optional supersedes,
    optional deployment (only when a registered metric's definition asks for deployment
@@ -229,7 +231,8 @@ to verified|corrected|rejected. Corrections must be supported by the source;
 otherwise reject. Do not add new records. Every field (numbers, dates, names,
 kind) must be stated by a cited source. Background knowledge never counts: an
 unsupported detail must be removed or corrected from the source, or the record
-rejected. A "deployment" case must meet the counting rules in its metric's registry
+rejected. The headline must say no more than the (corrected) claim and follow
+$ROOT/gather/HEADLINES.md: fix it where it does not. A "deployment" case must meet the counting rules in its metric's registry
 definition (\`uv run $ROOT/core/kpi.py registry $SECTION\`) and its autonomy quote must be
 the source's words; correct the case, or remove the field (the event can stay) if it does not.
 For registry changes: the definition must be precise and must not duplicate or

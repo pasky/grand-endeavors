@@ -40,7 +40,7 @@ New material goes to the deepest level whose question it answers.
 
 | Level | Reader's question | Shows |
 |---|---|---|
-| 1. Home | Are we on track? | the scoreboard, the next milestones, the latest major news |
+| 1. Home | How are the five endeavors doing? | the scoreboard, the next milestones, the latest major news |
 | 2. Endeavor | Where does this one stand? | the KPI, its verdict and history; a row per milestone and challenge; 5 major events |
 | 3. Opened row | What is this and why this status? | the definition and the rationale; for a milestone, the closest anyone has come |
 | 4. Folds in it | How do you know? | exact criteria, how it was judged, every cited event |
@@ -53,19 +53,19 @@ who audits one claim (levels 4 and 5; every step there is a click, none is a sea
 ### Views
 
 One view shows at a time, switched by the URL fragment in pure CSS (`:target`, `:has()`; the page
-has no JavaScript). Every view, section and target has a URL (`#robots-and-automation`,
-`#robots-software`, `#climate`, `#news`, `#about`, `#t-climate-milestone-the-bend`,
+has no JavaScript). Every view and target has a URL (`#robots-software`, `#climate`, `#news`, `#about`, `#t-climate-milestone-the-bend`,
 `#t-climate-kpi`). A target's anchor sits *inside* its fold, so the browser opens the row when it
 is linked to. A browser without `:has()` shows all views one below another.
 
-- **Top bar**: home, the five endeavors, News, About. The supplemental sections are linked from
-  the home page only.
-- **Home**: the *scoreboard*, a row per endeavor and in it a line per section (Robots and Automation
-  has two: AI, Robots): what is measured, the series, the latest value, the verdict (the first words
-  of the KPI's assessment label). All rows share their column widths. Then the *next milestones* (each
-  section's soonest one by median year), the *latest news* (the newest significance-3 event of each
-  section) and links to the supplemental sections.
-- **Endeavor**: title, the question it comes down to, "Why it matters" (the framework intro), then:
+- **Top bar**: home, AI, Robots, Space, Energy, Health, Climate, News, About. The supplemental sections are
+  linked from the home page only.
+- **Home**: title and tagline, then the *scoreboard*, a row per section: what is measured, the trend, the
+  latest value, the pace (the first words of the KPI's assessment label). Robots and Automation is one
+  endeavor in two sections, AI and Robots: each has its own row and view, so that neither is buried under the
+  other. Then the *next milestones* (each section's soonest one by median year), the *latest news* (the newest
+  significance-3 event of five sections) and links to the supplemental sections.
+- **Endeavor**: title, the question it comes down to, "Why it matters" (the framework intro; AI and Robots share
+  their endeavor's, and tabs above the title join them; `#robots-and-automation` leads to AI), then:
   - **KPI**: one number (`headline_metric`: the first required metric with data), the verdict with its
     reason and the series. The chart's end values show only when the series ends at the headline
     value (a coarser series can end before it). One fold holds everything else: the rationale; what exactly
@@ -74,23 +74,25 @@ is linked to. A browser without `:has()` shows all views one below another.
     `views/kpi_charts.py` chart and metric tiles); a counting KPI's cases; how it was judged; the
     evidence; all of the section's other metrics.
   - **Milestones**: a row each: name and gloss, the forecast on a shared time axis (dot = median year,
-    hollow after 2100; bar = 80% range; coloured by status) and the year, or the chance by 2100 when
+    hollow after 2100; bar = 80% range; coloured by status) and the status mark with the year, or the chance by 2100 when
     the median is later. An asterisk marks a forecast that rests on an assumption (rubric §4.2), stated in the
     opened row. The axis runs from the as-of date to 2100, compressed (log of 1 + years from
     now / 2). A sequence (`milestones_order: sequence`) keeps the framework's order; independent ones are
     sorted soonest first. A phone drops the axis and keeps the year.
   - **Open challenges** (or fusion's Tech Tree): a row each: name and gloss, and the momentum over the
     last 12 months (gather/RUBRIC.md §7) as a pill.
-  - **Latest news**: the 5 latest major events, and the link to the event log.
-- A **supplemental section** without a KPI shows its indicators as tiles instead; series that only feed another
+  - **Latest news**: 5 events (major ones of the last 90 days, topped up with the newest notable ones),
+    and the link to the event log.
+- A **supplemental section** without a KPI shows its indicators instead, a row each (`metric_rows`); series that only feed another
   one (`_inputs` in metric-labels.yaml) fold below them.
 - **News**: the 100 most recently *published* events, the real status changes of the same span and each
-  section's latest major event, by day. It shows major events (significance 3) and status changes; a checkbox adds the rest. A first
+  section's latest major event, by day. It shows major events (significance 3) and status changes; a checkbox adds the rest, and a chip per
+  section filters (radio buttons and `:has()`). A first
   assessment is our bookkeeping, not news, and a same-day flip back is not a change.
 - **About**: the manifesto, how to read the statuses, the record counts, downloads, earlier
   **period pages** and the metric **gaps** (overdue or never observed; never hidden).
 
-**Short labels** are in `views/site-copy.yaml`: the home heading, each endeavor's question, what
+**Short labels** are in `views/site-copy.yaml`: each section's short name (top bar, badges) and question, what
 its KPI number is, and a gloss of a few words per milestone and challenge. They are display only; the
 definitions stay in framework.yaml. A target without a gloss shows its framework description.
 A gloss may leave conditions out, but must not describe something easier, harder or different.
@@ -102,14 +104,15 @@ monthly series, the series (hover: a point's value and date) and "update overdue
 metric (`_levels`) shows its rung. A metric without a label is shown by the first clause of its definition
 and `explore.py` warns: add a label when registering a metric.
 
-**Events** outside the logs are one line: the date and a headline, linked to the log entry. Claims run to a
-paragraph and the ledger has no headline field, so `headline()` derives one (drops parentheses and the date,
-cuts at a clause). Cited evidence is never capped; a since-corrected or withdrawn record is flagged and keeps its
+**Events** outside the logs are one line: the date and the event's `headline` (DESIGN.md §3, gather/HEADLINES.md),
+linked to the log entry. A record without one (`gather/headlines.py` fills them) shows its claim, cut
+(`clip_claim()`). Where several sections' items are listed together, a badge names each one's section; news also has
+a badge for its kind (achievement, announcement, forecast, setback, …). Cited evidence is never capped; a since-corrected or withdrawn record is flagged and keeps its
 original claim and sources in a fold, as the logs hold effective records only.
 
 **Event logs** (`events-<section>.html`, next to the page): every effective event of the section, newest
 first, grouped by topic in framework order, including "Beyond the framework" and events under no current topic
-(tags the framework no longer lists; never silently dropped). An event is shown in full under its first
+(tags the framework no longer lists; never silently dropped). An event is shown in full (headline, claim, sources) under its first
 topic, with its `#ev-<section>-<id>` anchor, and as a one-line link under later ones. Lifecycle links
 (`relates`, `supersedes`) land there, or say "withdrawn".
 

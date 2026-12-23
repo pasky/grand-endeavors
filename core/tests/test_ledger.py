@@ -10,6 +10,7 @@ The bulletin gate (validate.py) is tested in views/tests/test_validate.py.
 """
 import csv
 import datetime as dt
+import json
 import os
 import re
 import subprocess
@@ -276,10 +277,32 @@ def main():
     seen = ev("2026-06-08-seen", "2026-06-08", "A claim whose publication date is only first-seen.")
     seen["published_basis"] = "seen"
     case("basis=seen requires published = retrieved", has(ledger.check_event(seen, "climate", topics), "first seen"))
+    hp = lambda h: ledger.headline_problems({"claim": "Output rose 7.94% to 1,673 t in 2025.", "date": "2025", "headline": h})
+    case("headline: one short line, no number the event does not state (rounding is fine)",
+         hp("Output rises 8% to 1,673 tonnes") == [] and has(hp("Output rises 9% in a year"), "9") and has(hp("Output rises fast."), "full stop")
+         and has(hp("x " * 60), "one line") and has(hp("Output rises " + "very " * 20 + "fast"), "longer than") and has(hp("Up"), "3 words"))
+    ep = ledger.path("events", "climate")
+    before = open(ep).read().splitlines()
+    one = json.loads(before[1])["id"]
+    n = ledger.set_headlines("climate", {one: "A short line for lists"})
+    after = open(ep).read().splitlines()
+    rec = json.loads(after[1])
+    case("set_headlines: in place, right after the claim, the other lines untouched",
+         n == 1 and rec.pop("headline") == "A short line for lists" and rec == json.loads(before[1])
+         and [x for i, x in enumerate(after) if i != 1] == [x for i, x in enumerate(before) if i != 1])
+    try:
+        ledger.set_headlines("climate", {one: "Now with 12345 invented things", "2020-01-01-nope": "Not a known event"})
+        case("set_headlines: all or nothing", False)
+    except ValueError:
+        case("set_headlines: all or nothing", open(ep).read().splitlines() == after)
+    write_jsonl(ep, [json.loads(x) for x in before])
     unv = ev("2026-06-09-unv", "2026-06-09", "A claim that the verifier never looked at at all.", status="unverified")
     write_jsonl(st, [unv])
     case("lint --final rejects leftover unverified records", has(ledger.lint("climate", [st], final=True), "still unverified"))
-    write_jsonl(st, [ev("2026-06-10-fresh", "2026-06-10", "A new staged claim linted next to existing legacy records.", status="unverified")])
+    fresh = ev("2026-06-10-fresh", "2026-06-10", "A new staged claim linted next to existing legacy records.", status="unverified")
+    write_jsonl(st, [fresh])
+    case("intake must write a headline", has(ledger.lint("climate", [st]), "missing 'headline'"))
+    write_jsonl(st, [fresh | {"headline": "A new claim is staged"}])
     case("lint passes staged records alongside existing legacy records (no status false positives)",
          ledger.lint("climate", [st]) == [])
     so = f"{kpi.ROOT}/staged.csv"

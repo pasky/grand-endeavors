@@ -405,11 +405,16 @@ def check_event(e: dict, section: str, topics: set[str], staged: bool = False) -
     errs += [f"{at}: missing '{k}'" for k in need if k not in e]
     if errs:
         return errs
-    extra = set(e) - set(need) - {"metrics", "relates", "supersedes", "withdrawn", "note", "deployment", "_line"}
+    extra = set(e) - set(need) - {"metrics", "relates", "supersedes", "withdrawn", "note", "deployment", "headline", "_line"}
     if extra:
         errs.append(f"{at}: unknown field(s) {sorted(extra)}")
     if "deployment" in e:
         errs += check_deployment(at, e["deployment"])
+    if "headline" in e:
+        errs += [f"{at}: headline {x}" for x in headline_problems(e)]
+    elif staged and isinstance(e["verification"], dict) and e["verification"].get("status") == "unverified" \
+            and not e.get("withdrawn"):   # new intake; older records may lack one (gather/headlines.py fills them)
+        errs.append(f"{at}: missing 'headline' (DESIGN.md §3)")
     if not EVENT_ID_RE.match(str(e["id"])):
         errs.append(f"{at}: id must be YYYY-MM-DD-slug")
     if not _valid_date(e["date"]):
@@ -464,6 +469,58 @@ def check_event(e: dict, section: str, topics: set[str], staged: bool = False) -
         if not isinstance(m, dict) or not {"metric", "obs", "value"} <= set(m):
             errs.append(f"{at}: metrics entries need metric, obs, value")
     return errs
+
+
+HEADLINE_MAX = 100  # characters
+
+
+def headline_problems(e: dict) -> list[str]:
+    """What is wrong with an event's `headline`, the claim in one short line for lists: plain
+    text, at most HEADLINE_MAX characters, and no number the event does not state (rounding is fine)."""
+    import textcheck
+    h = e["headline"]
+    if not isinstance(h, str) or h != h.strip() or "\n" in h or len(h.split()) < 3:
+        return ["must be one line of at least 3 words"]
+    out = [f"longer than {HEADLINE_MAX} characters ({len(h)})"] if len(h) > HEADLINE_MAX else []
+    if h.endswith("."):
+        out.append("ends with a full stop")
+    if bad := textcheck.numbers_ok(h, {k: e[k] for k in ("claim", "date", "sources") if k in e}):
+        out.append("states number(s) the event does not: " + ", ".join(bad))
+    return out
+
+
+def set_headlines(section: str, new: dict[str, str]) -> int:
+    """Set events' headlines in place (DESIGN.md §3: wording that does not change a claim is
+    bookkeeping). All or nothing: any invalid headline or unknown id raises ValueError. Lines of other events keep
+    their bytes. Returns the number of events changed."""
+    p, left, n = path("events", section), dict(new), 0
+    with _Lock(section):
+        lines = open(p, encoding="utf-8").read().splitlines(keepends=True)
+        for i, ln in enumerate(lines):
+            e = json.loads(ln) if ln.strip() else {}
+            if e.get("id") not in left:
+                continue
+            h = left.pop(e["id"])
+            if bad := headline_problems(e | {"headline": h}):
+                raise ValueError(f"event {e['id']}: headline {'; '.join(bad)}")
+            if e.get("headline") == h:
+                continue
+            out = {}
+            for k, v in e.items():   # right after the claim
+                if k != "headline":
+                    out[k] = v
+                if k == "claim":
+                    out["headline"] = h
+            lines[i] = json.dumps(out, ensure_ascii=False) + "\n"
+            n += 1
+        if left:
+            raise ValueError(f"unknown event(s) in {section}: {', '.join(sorted(left))}")
+        if n:
+            tmp = f"{p}.tmp-{os.getpid()}"
+            with open(tmp, "w", encoding="utf-8", newline="") as f:
+                f.write("".join(lines))
+            os.replace(tmp, p)
+    return n
 
 
 def check_deployment(at: str, d) -> list[str]:

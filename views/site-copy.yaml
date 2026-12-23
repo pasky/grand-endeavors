@@ -10,16 +10,6 @@
 #   no_value: shown instead of the number while there is none
 #   milestones / challenges: slug -> what it is, in at most ~8 words, no full stop
 
-home:   # the home page's heading (the site's name is in the top bar)
-  title: Are we on track?
-  lead: >-
-    We follow humanity's five biggest R&D projects: the numbers that matter, the milestones
-    ahead and the problems still in the way.
-
-robots-and-automation:
-  nav: AI & Robots
-  question: How much of our work can machines do?
-
 robots-software:
   question: How much work can AI do on its own?
   measure: Longest task AI reliably does alone, in human working time
