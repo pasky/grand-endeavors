@@ -42,7 +42,7 @@ If it only shows that we could build it, or describes our pipeline, cut it.
 - **Cards for things that compare.** Cards of unequal height put the same fact at a different
   spot in each. Things of one kind are rows on a shared grid.
 - **Placeholders for missing data.** "no KPI data yet" as a value. Say what is true in the reader's terms
-  ("No product independently tested yet", site-copy.yaml `no_value`) or leave the slot out.
+  ("No product has a qualifying test yet", site-copy.yaml `no_value`) or leave the slot out.
 - **The same thing drawn twice**, e.g. a milestone in a chart and again as a card below it.
 
 ## Watch for these in new work

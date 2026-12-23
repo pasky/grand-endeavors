@@ -723,17 +723,19 @@ _DATE = rf"\d{{1,2}} (?:{'|'.join(calendar.month_name[1:])}) \d{{4}}"
 
 def headline(claim, limit: int = 120) -> str:
     """A one-line version of an event's claim (which runs to a paragraph; the event log has it
-    whole): without its parentheses and its date (shown next to it), cut at a clause."""
-    t = str(claim or "")
-    for _ in range(2):  # nested ones
-        t = re.sub(r"\s*\([^()]*\)", "", t)
-    t = re.sub(rf"^On {_DATE},? ", "", t)
+    whole): without its date (shown next to it); a long one also without its parentheses, cut
+    at a clause and ending in an ellipsis."""
+    t = re.sub(rf"^On {_DATE},? ", "", str(claim or ""))
     t = re.sub(rf" on {_DATE}(?=[ ,.;:])", "", t, count=1).strip()
     t = t[:1].upper() + t[1:]
     if len(t) <= limit:
         return t.rstrip(".")
-    ends = [m.start() for m in re.finditer(r"[,;:] | [—–] ", t[:limit + 1]) if m.start() >= limit * .6]
-    return (t[:ends[-1]] if ends else t[:limit].rsplit(" ", 1)[0]).rstrip(" ,;:") + "…"
+    for _ in range(2):  # nested ones; not a qualification that changes the claim, nor part of a name: Lp(a)
+        t = re.sub(r"\s+\((?![^()]*\b(?:not|no|never|without|un\w+|disputed|claimed|alleged\w*)\b)[^()]*\)", "", t)
+    if len(t) > limit:
+        ends = [m.start() for m in re.finditer(r"[,;:] | [—–] ", t[:limit + 1]) if m.start() >= limit * .6]
+        t = t[:ends[-1]] if ends else t[:limit].rsplit(" ", 1)[0]
+    return t.rstrip(" ,;:.") + "…"  # something was left out
 
 
 def ref_li(e: sqlite3.Row, succ: dict | None = None, limit: int = 120) -> str:
@@ -750,8 +752,16 @@ def ref_li(e: sqlite3.Row, succ: dict | None = None, limit: int = 120) -> str:
         eid = None if gone else eid
     text = esc(headline(e["claim"], limit))
     body = f'<a href="{esc(ev_href(e["section"], eid))}">{text}</a>' if eid else text
-    return (f'<li class="rf"><time>{esc(fmt_partial(e["date"]))}</time><span>{body}{note}'
-            f'{exception_badge(e["verification_status"])}</span></li>')
+    # the event log has effective records only: what was cited is kept here
+    was = "" if e["effective"] else fold("The record as cited", f'<p>{esc(e["claim"])}</p><p>{source_refs(e)}</p>')
+    return (f'<li class="rf"><time>{esc(fmt_partial(e["date"]))}</time><div>{body}{note}'
+            f'{exception_badge(e["verification_status"])}{was}</div></li>')
+
+
+def source_refs(e: sqlite3.Row) -> str:
+    """An event's numbered source links."""
+    return " ".join(link(s.get("url"), f"[{i}] {s.get('title') or 'source'}")
+                    for i, s in enumerate(json.loads(e["sources"] or "[]"), 1) if isinstance(s, dict))
 
 
 def event_li(e: sqlite3.Row, names: dict[str, str], succ: dict[str, str] | None = None,
@@ -761,9 +771,7 @@ def event_li(e: sqlite3.Row, names: dict[str, str], succ: dict[str, str] | None 
     (lifecycle links show the linked event's date and claim, not its id)."""
     sig = int(e["significance"] or 0)
     chips = "".join(f'<span class="chip">{esc(names.get(t, t))}</span>' for t in json.loads(e["topics"] or "[]"))
-    srcs = json.loads(e["sources"] or "[]")
-    links = " ".join(link(s.get("url"), f"[{i}] {s.get('title') or 'source'}")
-                     for i, s in enumerate(srcs, 1) if isinstance(s, dict))
+    links = source_refs(e)
     succ = succ or {}
 
     def about(eid) -> str:  # "<date>: <claim snippet>" of a linked event (its id if unknown)
@@ -778,6 +786,8 @@ def event_li(e: sqlite3.Row, names: dict[str, str], succ: dict[str, str] | None 
             seen.add(t); t = succ[t]
         if t in succ:  # not effective and no successor: withdrawn (a tombstone is never shown)
             return f'{about(eid)} <span class="mute">(since withdrawn)</span>'
+        if ("ev", t) not in names:
+            return f'{esc(t)} <span class="mute">(not in the ledger as of this date)</span>'
         return (f'<a href="{esc(ev_href(e["section"], t))}" title="{esc(t)}">{about(t)}</a>'
                 + (' <span class="mute">(corrected version)</span>' if t != eid else ""))
     rels = "".join(f'<div class="rel">↳ {esc(REL_WORDS.get(r.get("rel"), r.get("rel")))} {target(r.get("id"))}</div>'
@@ -1026,7 +1036,7 @@ def _eta(m: sqlite3.Row | None) -> dict | None:
     if not isinstance(eta, dict) or "p50" not in eta:
         return None
     year = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None
-    return {k: year(eta.get(k)) for k in ("p10", "p50", "p90", "p_achieved")}
+    return {k: year(eta.get(k)) for k in ("p10", "p50", "p90", "p_achieved")} | {"assumes": eta.get("assumes")}
 
 
 def eta_x(year: float | None, now: float) -> float:
@@ -1067,9 +1077,10 @@ def eta_text(m: sqlite3.Row | None) -> tuple[str, str]:
     e = _eta(m)
     if not e:
         return "—", "no forecast"
+    star = "*" if e["assumes"] else ""  # gather/RUBRIC.md §4.2: the forecast holds under an assumption
     if e["p50"] is not None and e["p50"] <= 2100:
-        return f'~{e["p50"]}', ""
-    return (f'{round(100 * e["p_achieved"])}%', "chance by 2100") if e["p_achieved"] is not None else ("After 2100", "")
+        return f'~{e["p50"]}{star}', ""
+    return (f'{round(100 * e["p_achieved"])}%{star}', "chance by 2100") if e["p_achieved"] is not None else ("After 2100", "")
 
 
 def eta_ticks(now: float) -> list[tuple[int, float]]:
@@ -1131,6 +1142,8 @@ def topic_li(db, sec: str, item: dict, m: sqlite3.Row | None, kind: str, succ, n
     if assessed:
         mark = momentum(m["status"], text=word) if kind == "challenge" else status_word(m)
         body.append(f'<p>{mark}</p><p>{esc(m["rationale"])}</p>')
+        if kind == "milestone" and (e := _eta(m)) and e["assumes"]:
+            body.append(f'<p class="mute">* The forecast assumes that {esc(e["assumes"])}</p>')
     else:
         body.append('<p class="mute">Not yet assessed.</p>')
     pre = [t for m_id in item.get("precursors") or [] for t in db.execute(
@@ -1189,16 +1202,21 @@ def kpi_block(db, sec: str, s: sqlite3.Row, ms: list, succ, fsec: dict | None = 
     rest = label_order(sec, [x for x in tiles if x["metric"] not in placed])
     word, why = verdict(km["label"]) if assessed else ("", "")
     has = t is not None and t["obs"] is not None
-    measure = copy(sec, "measure") or (metric_label(sec, t["metric"], t["definition"]) if t is not None else plain_text(s["kpi"]))
+    measure = kpi_measure(sec, t) or plain_text(s["kpi"])
     if has:
         v, u = show_value(t["value_text"], t["unit"], t["metric"])
         num = f'<div class="kv">{esc(v)} <small>{esc(u)}</small></div>'
         when = f'{esc(fmt_period(t["obs"]))} · {source_links(t["metric"], t["source"])}'
         if t["overdue"]:
             when += f' · update overdue since {esc(fmt_date(t["next_expected"]))}'
+        when += exception_badge(t["verification"])
+        if not t["required"]:
+            when += " · not the official KPI in this period"
         num += f'<div class="mute small">{when}</div>'
     else:
         num = f'<div class="kv no">{esc(copy(sec, "no_value", "Not measured yet"))}</div>'
+    if why and has and t["known_at"] > km["made_at"]:  # its figures can predate the number above
+        why += f" (judged {fmt_date(km['made_at'])}, before the latest value)"
     # an unassessed KPI without a value has said it all in its "no value" line
     status = f'<p class="ks">{status_word(km)}{". " + esc(why) if why else ""}</p>' if has or not assessed or km["status"] != "unknown" else ""
     chart = ""
@@ -1215,6 +1233,14 @@ def kpi_block(db, sec: str, s: sqlite3.Row, ms: list, succ, fsec: dict | None = 
         if rest else ""])
     return (f'<div class="kpi{"" if chart else " solo"}"><div><div class="kn">{esc(measure)}</div>{num}{status}</div>{chart}</div>'
             + f'<details class="fold"><summary>{title}</summary><div class="in" id="t-{esc(sec)}-kpi">{detail}</div></details>')
+
+
+def kpi_measure(sec: str, t: sqlite3.Row | None) -> str:
+    """What the KPI's number is, in plain words (site-copy.yaml); a metric that is not the
+    official KPI (yet) goes by its own name."""
+    if t is not None and not t["required"]:
+        return metric_label(sec, t["metric"], t["definition"])
+    return copy(sec, "measure") or (metric_label(sec, t["metric"], t["definition"]) if t is not None else "")
 
 
 def metric_fmt(t: sqlite3.Row):
@@ -1288,10 +1314,12 @@ def indicators(db, sec: str, inputs: bool = False) -> list[sqlite3.Row]:
     return [t for t in rows if (t["metric"] in METRIC_INPUTS.get(sec, [])) == inputs]
 
 
-def major_events(db, sec: str) -> list[sqlite3.Row]:
-    """A section's significance-3 events, the latest (by event date) first."""
-    return db.execute("SELECT * FROM current_events WHERE section=? AND significance=3 "
-                      "ORDER BY date_end DESC, known_at DESC, id DESC", (sec,)).fetchall()
+def major_events(db, sec: str, by: str = "date_end") -> list[sqlite3.Row]:
+    """A section's significance-3 events, newest first (by: date_end, the event's date, or known_at,
+    its publication)."""
+    order = {"date_end": "date_end DESC, known_at DESC", "known_at": "known_at DESC, date_end DESC"}[by]
+    return db.execute(f"SELECT * FROM current_events WHERE section=? AND significance=3 ORDER BY {order}, id DESC",
+                      (sec,)).fetchall()
 
 
 def supplemental_html(db, sec: str) -> str:
@@ -1338,7 +1366,7 @@ def section_html(db: sqlite3.Connection, s: sqlite3.Row, fsec: dict | None = Non
         lis = "".join(topic_li(db, sec, it, by_topic.get(f"milestone:{it['slug']}"), "milestone", succ, now, axis)
                       for it in (items if seq else eta_order(items, by_topic)))
         hint = "in the order we expect them" if seq else "soonest first" if axis else ""
-        hint += "; the bar is the 80% range" if axis else ""
+        hint += '<span class="wide">; the bar is the 80% range</span>' if axis else ""
         out.append(f'<div class="hd"><h2>Milestones</h2><span class="mute">{hint}</span></div>'
                    + (f'{eta_axis(now)}<ul class="tl">' if axis else '<ul class="tl ch">') + f"{lis}</ul>")
     if items := fsec.get("challenges") or []:
@@ -1365,6 +1393,11 @@ def section_news(db, sec: str) -> str:
         (sec, SECTION_NEWS)).fetchall()
     return (f'<div class="hd"><h2>Latest news</h2><a href="{esc(log_page(sec))}">All {events_n(n)}</a></div>'
             f'<ul>{"".join(ref_li(e, limit=170) for e in evs)}</ul>')
+
+
+def framework_sections(fw: dict) -> list[str]:
+    """The sections a framework lists (a period's frozen one may lack some): those with a view."""
+    return [fs["id"] for e in fw["endeavors"] for fs in (e["sections"] if "sections" in e else [e])]
 
 
 def event_log_html(db: sqlite3.Connection, s: sqlite3.Row, as_of: dt.date, fw: dict,
@@ -1406,7 +1439,8 @@ def event_log_html(db: sqlite3.Connection, s: sqlite3.Row, as_of: dt.date, fw: d
             f'<meta name="viewport" content="width=device-width,initial-scale=1">'
             f"<title>{esc(title)} (as of {esc(as_of)})</title><style>{CSS}</style></head><body class=\"log\">"
             f'<header class="top"><nav><a class="brand" href="{esc(home)}">{esc(fw["title"])}</a>'
-            f'<a href="{esc(home)}#{esc(sec)}">← {esc(s["title"])}</a></nav></header><main>'
+            + (f'<a href="{esc(home)}#{esc(sec)}">← {esc(s["title"])}</a>' if sec in framework_sections(fw) else "")
+            + '</nav></header><main>'
             f'<h1>{esc(s["title"])}: all events</h1><p class="lead">{events_n(len(evs))} {when}, newest first within each topic.</p>'
             f'<div class="jump">{"".join(toc)}</div><section id="{esc(sec)}">{"".join(body)}</section>'
             "</main></body></html>\n")
@@ -1494,8 +1528,9 @@ def board_row(db, key: str, title: str, tracks: list[str]) -> str:
         if t is not None and t["obs"] is not None:
             v, u = show_value(t["value_text"], t["unit"], t["metric"])
             val = f'<span title="{esc(fmt_period(t["obs"]))}"><b>{esc(v)}</b> <small>{esc(u)}</small></span>'
+            val += exception_badge(t["verification"])
             spark = sparkline(*spark_points(db, t), w=112, h=32, pad=3, axis="", hover=False)
-        measure = copy(sec, "measure") or (metric_label(sec, t["metric"], t["definition"]) if t is not None else "")
+        measure = kpi_measure(sec, t)
         lines.append(f'<span class="rl"><span class="rm">{esc(measure)}</span><span class="rs">{spark}</span>'
                      f'<span class="rv">{val}</span><span class="rp">{status_word(km)}</span></span>')
     return (f'<a class="row" href="#{esc(key)}"><span class="rn">{icon(key)}<span>{esc(title)}</span></span>'
@@ -1507,12 +1542,12 @@ def next_milestones(db, fsecs: list[dict]) -> str:
     rows = []
     for fs in fsecs:
         by = {m["target"]: m for m in db.execute("SELECT * FROM milestone_status WHERE section=?", (fs["id"],))}
-        ahead = [(e["p50"], it) for it in fs.get("milestones") or []
+        ahead = [(e["p50"], it, "*" if e["assumes"] else "") for it in fs.get("milestones") or []
                  for m in [by.get(f"milestone:{it['slug']}")] if (e := _eta(m)) and not _achieved(m)
                  and e["p50"] is not None and e["p50"] <= 2100]
         if ahead:
-            y, it = min(ahead, key=lambda x: x[0])
-            rows.append((y, f'<li><a class="ln yr" href="#t-{esc(fs["id"])}-milestone-{esc(it["slug"])}"><span>~{y}</span>'
+            y, it, star = min(ahead, key=lambda x: x[0])
+            rows.append((y, f'<li><a class="ln yr" href="#t-{esc(fs["id"])}-milestone-{esc(it["slug"])}"><span>~{y}{star}</span>'
                             f'<span>{esc(gloss(fs["id"], "milestone", it))}</span></a></li>'))
     return "".join(li for _, li in sorted(rows, key=lambda r: r[0]))
 
@@ -1541,8 +1576,9 @@ def status_changes(db: sqlite3.Connection, since: str) -> list[dict]:
 
 
 def news_items(db: sqlite3.Connection, where: dict[str, tuple[str, str]]) -> tuple[list[dict], str]:
-    """The latest events by the date they became known and the real status changes of the same
-    span (all of them while there are fewer events), newest first; and that span's start. A first
+    """The STREAM_N latest events by the date they became known, the real status changes of the same
+    span (all of them while there are fewer events) and each section's latest major event,
+    newest first; and that span's start. A first
     assessment is our bookkeeping, not news. where: section -> (its view, its title), for the
     sections with a view only (a period's frozen framework may lack some), so every link lands."""
     secs = list(where)
@@ -1550,6 +1586,9 @@ def news_items(db: sqlite3.Connection, where: dict[str, tuple[str, str]]) -> tup
                      "ORDER BY known_at DESC, significance DESC, date_end DESC, id DESC LIMIT ?",
                      (*secs, STREAM_N)).fetchall()
     since = evs[-1]["known_at"] if len(evs) == STREAM_N else ""
+    have = {(e["section"], e["id"]) for e in evs}
+    major = [e for sec in secs for e in major_events(db, sec, "known_at")[:1]] if since else []
+    evs += [e for e in major if (e["section"], e["id"]) not in have]
     items = [{"day": c["day"], "sec": c["section"], "sig": None, "change": c}
              for c in status_changes(db, since) if c["section"] in where and c["prev"]]
     items += [{"day": e["known_at"], "sec": e["section"], "sig": int(e["significance"] or 0), "event": e} for e in evs]
@@ -1568,9 +1607,8 @@ def news_text(i: dict, anchors: set[str], limit: int = 120) -> tuple[str, str]:
 
 def latest_news(db, where: dict, anchors: set[str]) -> str:
     """The home page's news: the newest major event of each section, HOME_NEWS at most."""
-    evs = sorted((e for sec in where for e in db.execute(
-        "SELECT * FROM current_events WHERE section=? AND significance=3 "
-        "ORDER BY known_at DESC, date_end DESC, id DESC LIMIT 1", (sec,))), key=lambda e: e["known_at"], reverse=True)
+    evs = sorted((e for sec in where for e in major_events(db, sec, "known_at")[:1]),
+                 key=lambda e: e["known_at"], reverse=True)
     out = []
     for e in evs[:HOME_NEWS]:
         href, text = news_text({"sec": e["section"], "event": e}, anchors, 100)
@@ -1597,7 +1635,7 @@ def stream_html(items: list[dict], since: str, where: dict, anchors: set[str]) -
     return ('<div class="pane stream" id="news"><h1>News</h1>'
             '<div class="sf"><label><input type="checkbox" id="f-all">Include smaller news</label></div>'
             f'<ul>{"".join(out)}</ul>'
-            + (f'<p class="mute small" style="margin-top:24px">Everything since {esc(fmt_date(since))}. All events: {older}</p>'
+            + (f'<p class="mute small" style="margin-top:24px">The {STREAM_N} latest events and the latest major one of each topic. All events: {older}</p>'
                if since and older else "") + "</div>")
 
 
@@ -1612,7 +1650,7 @@ def about_html(fw: dict, stats: str, gaps: str, periods: str, live: bool) -> str
     key = "".join(f"<dt>{dot(st)}{esc(w)}</dt><dd>{esc(d)}</dd>" for st, w, d in (
         ("green", "On track", "a KPI moves at the pace its goal needs, or faster; a milestone is expected within 5 years, along a path with evidence behind it"),
         ("yellow", "Behind pace, Progressing", "a KPI moves, but too slowly; a milestone is expected within 10 years"),
-        ("red", "Stalled, Regressing, Distant", "a KPI stalls or moves the wrong way; a milestone is further off than that"),
+        ("red", "Stalled, Regressing, Distant", "a KPI stalls or moves the wrong way; a milestone is further off than that, or its path is blocked"),
         ("achieved", "Achieved", "a milestone has been met"),
         ("unknown", "Unassessed", "too little evidence to judge")))
     mom = "".join(f"<dt>{momentum(st, text=w)}</dt><dd>{esc(d)}</dd>" for st, w, d in (
@@ -1628,7 +1666,8 @@ def about_html(fw: dict, stats: str, gaps: str, periods: str, live: bool) -> str
             f'<dl class="key">{key}</dl>'
             "<p>A milestone's year is our median forecast: we think it as likely to come earlier as later. "
             "Its bar spans the years we give an 80% chance. Where even the median lies beyond 2100, we give the chance "
-            "that it happens by then.</p><p>A challenge is judged by what happened in the last 12 months, "
+            "that it happens by then. A bar that runs into the 2100+ zone means late or never. An asterisk marks a forecast "
+            "that rests on an assumption, given when you open it.</p><p>A challenge is judged by what happened in the last 12 months, "
             f'not by how close it is to being solved.</p><dl class="key">{mom}</dl>'
             "<p>Every event links to its sources and has been checked against them. The exception is marked "
             f'{badge("legacy")}: entries from our 2025 pilot report that we have not checked yet.</p></div>'
@@ -1647,7 +1686,6 @@ def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: st
     cov = lambda s: covered is None or s in covered
     panes, rows, also, nav, main_secs = [], [], [], [], []
     where: dict[str, tuple[str, str]] = {}  # section -> (its view, its title)
-    keys: list[str] = []
     for e in fw["endeavors"]:
         if "sections" in e and not e.get("supplemental"):  # sections shown as ONE endeavor (AI + Robots)
             key = slug(e["title"])
@@ -1669,7 +1707,6 @@ def _dashboard_html(db: sqlite3.Connection, as_of: dt.date, fw: dict, period: st
                 continue
             panes.append(section_html(db, secs[sec], fs, covered=cov(sec)))
             where[sec] = (sec, fs["title"])
-            keys.append(sec)
             if e.get("supplemental"):
                 also.append(f'<a href="#{esc(sec)}"><b>{icon(sec)} {esc(fs["title"])}</b>'
                             f'<span class="mute">{esc(copy(sec, "question"))}</span></a>')

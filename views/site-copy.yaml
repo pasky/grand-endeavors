@@ -26,7 +26,7 @@ robots-software:
   milestones:
     the-linux-kernel-patch: AI's 10,000-line patch accepted into Linux
     the-nature-author: AI's own research accepted by Nature or Science
-    the-10m-solopreneur: One-person, AI-run company makes $10M yearly revenue
+    the-10m-solopreneur: One-person, AI-run company reaches $10M in recurring yearly revenue
   challenges:
     reliability: Fewer made-up facts and compounding errors
     agency: Planning and self-correcting over long tasks
@@ -94,7 +94,7 @@ climate:
   measure: CO₂ in the air
   milestones:
     the-bend: Greenhouse gas emissions peak for good
-    the-balance: Net emissions reach zero
+    the-balance: Net emissions fall to about zero
     the-ceiling: Warming stops below 2 °C
   challenges:
     net-zero-transition: Energy, industry, farming and transport without net emissions
@@ -105,9 +105,9 @@ exobrain:
   nav: Mind
   question: How closely can we link our minds to AI?
   measure: Silent writing speed on a device you can buy
-  no_value: No product independently tested yet
+  no_value: No product has a qualifying test yet
   milestones:
-    the-ambient-default: 1 in 20 adults use an AI wearable daily
+    the-ambient-default: 1 in 20 adults use an AI wearable's assistant daily
     the-silent-prompt: New users write silently, without keys, at phone speed
     the-speed-of-thought: Writing at talking speed, without keys or a microphone
     total-recall: A million people record and search their days

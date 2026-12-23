@@ -75,7 +75,8 @@ is linked to. A browser without `:has()` shows all views one below another.
     evidence; all of the section's other metrics.
   - **Milestones**: a row each: name and gloss, the forecast on a shared time axis (dot = median year,
     hollow after 2100; bar = 80% range; coloured by status) and the year, or the chance by 2100 when
-    the median is later. The axis runs from the as-of date to 2100, compressed (log of 1 + years from
+    the median is later. An asterisk marks a forecast that rests on an assumption (rubric §4.2), stated in the
+    opened row. The axis runs from the as-of date to 2100, compressed (log of 1 + years from
     now / 2). A sequence (`milestones_order: sequence`) keeps the framework's order; independent ones are
     sorted soonest first. A phone drops the axis and keeps the year.
   - **Open challenges** (or fusion's Tech Tree): a row each: name and gloss, and the momentum over the
@@ -83,8 +84,8 @@ is linked to. A browser without `:has()` shows all views one below another.
   - **Latest news**: the 5 latest major events, and the link to the event log.
 - A **supplemental section** without a KPI shows its indicators as tiles instead; series that only feed another
   one (`_inputs` in metric-labels.yaml) fold below them.
-- **News**: the 100 most recently *published* events and the real status changes of the same span, by
-  day. It shows major events (significance 3) and status changes; a checkbox adds the rest. A first
+- **News**: the 100 most recently *published* events, the real status changes of the same span and each
+  section's latest major event, by day. It shows major events (significance 3) and status changes; a checkbox adds the rest. A first
   assessment is our bookkeeping, not news, and a same-day flip back is not a change.
 - **About**: the manifesto, how to read the statuses, the record counts, downloads, earlier
   **period pages** and the metric **gaps** (overdue or never observed; never hidden).
@@ -103,7 +104,8 @@ and `explore.py` warns: add a label when registering a metric.
 
 **Events** outside the logs are one line: the date and a headline, linked to the log entry. Claims run to a
 paragraph and the ledger has no headline field, so `headline()` derives one (drops parentheses and the date,
-cuts at a clause). Cited evidence is never capped, and a since-corrected or withdrawn record is flagged.
+cuts at a clause). Cited evidence is never capped; a since-corrected or withdrawn record is flagged and keeps its
+original claim and sources in a fold, as the logs hold effective records only.
 
 **Event logs** (`events-<section>.html`, next to the page): every effective event of the section, newest
 first, grouped by topic in framework order, including "Beyond the framework" and events under no current topic
@@ -133,10 +135,9 @@ way on 2026-10-02 (with the framework of 2026-01-05) and say so; they predate
 the event logs (one page, every event under each topic). W38, a pipeline test
 run, has no page.
 
-Size: a weekly period page with its event logs is about 1.2 MB, but consecutive
-weeks differ little, so git stores them as deltas: twelve weekly pages measured
-9.4 MB on disk and 240 KB packed (snapshots: 12 weeks of all eight sections,
-5 MB on disk, 150 KB packed). Keep both as plain text; gzip would defeat the deltas.
+Size: the front page is about 2 MB (500 KB gzipped) and the event logs about 4 MB together (December 2026).
+Consecutive weeks differ little, so git stores period pages as deltas (measured before the redesign, on
+smaller pages: twelve weekly ones took 9.4 MB on disk and 240 KB packed). Keep both as plain text; gzip would defeat the deltas.
 
 ## Datasette
 

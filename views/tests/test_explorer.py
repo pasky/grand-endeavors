@@ -420,7 +420,8 @@ def main():
              '<a href="events-climate.html#ev-climate-2026-05-01-pledge-coverage-corrected">A tracker found net-zero pledges '
              'cover 90% of global emissions</a><span class="badge">since corrected</span>' in ev_sec
              and "nope: not in the ledger as of this date" in ev_sec and "Evidence: 2 events" in ev_sec
-             and "global emissions<span class=\"badge\">since withdrawn</span>" in gone)
+             and "global emissions<span class=\"badge\">since withdrawn</span>" in gone
+             and "The record as cited" in ev_sec and "https://example.org/d\"" in gone)
         row = lambda st, eta: {"assessment_id": "x", "status": st, "basis": json.dumps({"eta": eta})}
         tl_items = [{"slug": s, "name": n} for s, n in (("a", "Alpha"), ("b", "Beta"), ("c", "Gamma"), ("d", "Delta"),
                                                         ("e", "Epsilon"))]
@@ -434,7 +435,8 @@ def main():
         texts = {k: explore.eta_text(v) for k, v in tl_rows.items()}
         case("a milestone's row gives its year, else its chance by 2100, else says there is no forecast",
              texts == {"milestone:a": ("~2040", ""), "milestone:b": ("~2031", ""), "milestone:c": ("30%", "chance by 2100"),
-                       "milestone:e": ("20%", "chance by 2100")} and explore.eta_text(None) == ("\u2014", "no forecast"))
+                       "milestone:e": ("20%", "chance by 2100")} and explore.eta_text(None) == ("\u2014", "no forecast")
+             and explore.eta_text(row("yellow", {"p50": 2029, "assumes": "x"})) == ("~2029*", ""))
         tr = lambda k: explore.eta_track(tl_rows.get(k), "N", 2026.8)
         case("a milestone's track: median dot (hollow after 2100) and 80% bar; none without a forecast",
              'class="ed"' in tr("milestone:b") and 'class="eb"' in tr("milestone:b") and 'class="ed ho"' in tr("milestone:c")
@@ -501,7 +503,7 @@ def main():
              and explore.basis_html(["a.", "b."]) == '<ul class="md"><li>a.</li><li>b.</li></ul>'
              and explore.basis_html([float("nan"), float("inf")]) == "nan, inf")
 
-        # --- layout: sidebar navigation, one pane per endeavor, news stream ---------------
+        # --- layout: home, one view per endeavor, News, About ---------------
         top = page[page.index('<header class="top">'):page.index("</header>")]
         case("layout: home, a view per section, News and About, switched by pure CSS (:target)",
              all(f' class="pane{x}" id="{i}"' in page for x, i in (("", "intro"), ("", "climate"), ("", "knowledge-beyond"),
@@ -614,8 +616,9 @@ def main():
              explore.show_value("1673", "$/kg") == ("$1,673", "/kg") and explore.show_value("2198.4", "PFlop/s") == ("2,198.4", "PFlop/s")
              and explore.show_value("429.18", "ppm") == ("429.18", "ppm"))
         hl = explore.headline
-        case("headline: no date or parentheses, cut at a clause (else a word), a short claim kept whole",
-             hl("On 15 December 2026 the FDA approved (after review) a blood test.") == "The FDA approved a blood test"
+        case("headline: no date; a long one loses its parentheses (not a negation, not a name), cut at a clause or word",
+             hl("On 15 December 2026 the FDA approved (after review) a blood test.") == "The FDA approved (after review) a blood test"
+             and hl("Acme sells Lp(a)X (a drug) and a test (not reviewed) to clinics", 55) == "Acme sells Lp(a)X and a test (not reviewed) to clinics\u2026"
              and hl("Acme announced on 3 May 2026, after years of work, a drug.") == "Acme announced, after years of work, a drug"
              and hl("A study of many people found a large effect, which others doubt strongly", 50) == "A study of many people found a large effect\u2026"
              and hl("word " * 40, 22) == "Word word word word\u2026")
